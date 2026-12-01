@@ -382,6 +382,16 @@
                                             <small class="text-danger" aria-live="polite" *ngIf="form.get('abono')?.value > total">No puede exceder {{total | currency:'DOP':'symbol':'1.2-2'}}</small>
                                         </div>
                                     </div>
+                                    <div class="totals-item-modern" *ngIf="isCredit && isFactura && abono > 0">
+                                        <label class="totals-label-modern" for="tipoPagoAbonoEscritorio">Tipo de pago del abono</label>
+                                        <div>
+                                            <select class="totals-input-modern" id="tipoPagoAbonoEscritorio" formControlName="tipoPagoAbono" [class.is-invalid]="!form.get('tipoPagoAbono')?.value">
+                                                <option value="">Seleccione…</option>
+                                                <option *ngFor="let tipo of tiposPagoAbono" [value]="tipo.iD_Tipo_Pagos">{{tipo.descripcion_Tipo_Pagos}}</option>
+                                            </select>
+                                            <small class="text-danger" aria-live="polite" *ngIf="!form.get('tipoPagoAbono')?.value">Seleccione el tipo de pago del abono.</small>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div class="totals-total-modern">
@@ -419,6 +429,16 @@
                                         <div>
                                             <input class="totals-input-modern" type="number" formControlName="abono" appNumeric [maxlen]="12" [decimals]="2" (keyup)="agregarAbono()" placeholder="0.00" [class.is-invalid]="form.get('abono')?.value > total" />
                                             <small class="text-danger" aria-live="polite" *ngIf="form.get('abono')?.value > total">No puede exceder {{total | currency:'DOP':'symbol':'1.2-2'}}</small>
+                                        </div>
+                                    </div>
+                                    <div class="totals-item-modern" *ngIf="isCredit && isFactura && abono > 0">
+                                        <label class="totals-label-modern" for="tipoPagoAbonoMovil">Tipo de pago del abono</label>
+                                        <div>
+                                            <select class="totals-input-modern" id="tipoPagoAbonoMovil" formControlName="tipoPagoAbono" [class.is-invalid]="!form.get('tipoPagoAbono')?.value">
+                                                <option value="">Seleccione…</option>
+                                                <option *ngFor="let tipo of tiposPagoAbono" [value]="tipo.iD_Tipo_Pagos">{{tipo.descripcion_Tipo_Pagos}}</option>
+                                            </select>
+                                            <small class="text-danger" aria-live="polite" *ngIf="!form.get('tipoPagoAbono')?.value">Seleccione el tipo de pago del abono.</small>
                                         </div>
                                     </div>
                                 </div>
