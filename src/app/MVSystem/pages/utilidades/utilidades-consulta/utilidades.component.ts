@@ -20,6 +20,7 @@ import { Almacen } from 'src/app/core/interfaces/catalogo.interface';
 import { UtilidadAbonoDetalle, Utilidades, utilidadesFiltros } from 'src/app/core/interfaces/utilidades.interface';
 import { CatalogosService } from 'src/app/core/services/catalogos.service';
 import { UtilidadesService } from 'src/app/core/services/utilidades.service';
+import { VendedorService } from 'src/app/core/services/vendedor.service';
 import { ValidatorPermissionService } from 'src/app/core/services/validator-permission.service';
 import { LoadingService } from 'src/app/shared/components/r-loading/loading.service';
 import { UserTrackingService } from 'src/app/core/services/user-tracking.service';
@@ -59,6 +60,8 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
 
   almacenes!: Almacen[];
   subs: Subscription[] = [];
+  // Lista para el filtro de vendedor ("Todos" + vendedores)
+  vendedores: any[] = [];
   data: Utilidades = {
     costo_Equipos: 0,
     venta_Equipos: 0,
@@ -514,6 +517,7 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelarAnimacion();
+    this.subs.forEach(s => s.unsubscribe());
   }
 
   constructor(
@@ -524,7 +528,8 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private loginService: LoginService,
     private validatorPermissionService:ValidatorPermissionService,
-    private tracking: UserTrackingService
+    private tracking: UserTrackingService,
+    private vendedorService: VendedorService
   ) { }
 
   // Obtener la fecha actual
@@ -550,14 +555,42 @@ createForm(){
     rangeDate: [null], // Control para el datepicker
     fechainicio: [this.FechaInicio.toISOString().split('T')[0], Validators.required],
     fechafin: [this.fechaHoy.toISOString().split('T')[0], Validators.required],
-    almacen: [Number(this.loginService.getUserIdSucursal), Validators.required]
+    almacen: [Number(this.loginService.getUserIdSucursal), Validators.required],
+    vendedor: [''] // '' = Todos
   });
+}
+
+getVendedores() {
+  this.subs.push(
+    this.vendedorService.getVendedorLista().subscribe({
+      next: (lista) => {
+        this.vendedores = lista || [];
+      },
+      error: (error) => {
+        console.error('Error al cargar vendedores:', error);
+        this.toastr.error('No se pudo cargar la lista de vendedores');
+      }
+    })
+  );
+}
+
+vendedorOnChange() {
+  const sub = this.form.get('vendedor')?.valueChanges.subscribe((valor) => {
+    this.filter.vendedor = valor ? Number(valor) : undefined;
+    this.GetUtilidades();
+    this.cargarGananciaAbonos();
+  });
+  if (sub) {
+    this.subs.push(sub);
+  }
 }
 
   ngOnInit(): void {
     this.createForm(); // Crear el formulario PRIMERO
     this.getSucursales();
+    this.getVendedores();
     this.sucursalOnChange(); // Configurar listeners ANTES de cargar datos
+    this.vendedorOnChange();
 
     // Cargar datos iniciales SIN tracking (solo PageView)
     this.cargarDatosIniciales();

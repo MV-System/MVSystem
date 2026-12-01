@@ -2,6 +2,7 @@ export interface utilidadesFiltros{
     sucursal:number;
     FI:      string;
     FF:      string;
+    vendedor?: number;
 }
 export interface Utilidades {
   costo_Equipos: number;
