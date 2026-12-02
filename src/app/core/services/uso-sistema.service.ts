@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, NgZone } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
@@ -61,6 +61,8 @@ export class UsoSistemaService {
   private temporizadorLatido: any;
   private temporizadorEnvio: any;
   private escuchaClics = (e: Event) => this.alPulsar(e);
+  /** Suscripcion a la navegacion; se cancela en detener() para que no se acumule al salir y volver a entrar. */
+  private navegacion?: Subscription;
 
   constructor(
     private http: HttpClient,
@@ -74,7 +76,8 @@ export class UsoSistemaService {
     this.iniciado = true;
 
     this.registrarRuta(this.router.url);
-    this.router.events
+    this.navegacion?.unsubscribe();
+    this.navegacion = this.router.events
       .pipe(filter(e => e instanceof NavigationEnd))
       .subscribe(e => this.registrarRuta((e as NavigationEnd).urlAfterRedirects));
 
@@ -126,6 +129,8 @@ export class UsoSistemaService {
   private detener(): void {
     this.iniciado = false;
     this.pendientes = [];
+    this.navegacion?.unsubscribe();
+    this.navegacion = undefined;
     document.removeEventListener('click', this.escuchaClics, true);
     clearInterval(this.temporizadorLatido);
     clearTimeout(this.temporizadorEnvio);

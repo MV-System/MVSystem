@@ -120,6 +120,8 @@
                         </tr>
                     </thead>
                     <tbody>
+                        <tr *ngIf="cargandoDetalle"><td colspan="5" class="text-muted" aria-live="polite">Cargando…</td></tr>
+                        <tr *ngIf="errorDetalle"><td colspan="5" class="text-danger" aria-live="polite">No se pudo cargar el detalle. Ciérrelo y ábralo de nuevo.</td></tr>
                         <tr *ngFor="let equipo of equiposDelModelo; let i = index">
                             <td>{{ i + 1 }}</td>
                             <td class="text-monospace">{{ equipo.imei }}</td>

@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { Aviso, AvisosService } from 'src/app/core/services/avisos.service';
 
 /**
@@ -20,16 +21,39 @@ export class NovedadesComponent implements OnInit, OnDestroy {
   private temporizadorInicial: any;
   private temporizador: any;
 
-  constructor(private avisosService: AvisosService) { }
+  // Rendimiento (h): con la pestaña oculta no se consulta; al volver se consulta una vez y se retoma el ciclo
+  private alCambiarVisibilidad = () => this.document.hidden ? this.pausar() : this.reanudar();
+
+  constructor(private avisosService: AvisosService, @Inject(DOCUMENT) private document: Document) { }
 
   ngOnInit(): void {
     this.temporizadorInicial = setTimeout(() => this.consultar(), this.esperaInicialMs);
-    this.temporizador = setInterval(() => this.consultar(), this.consultaMs);
+    if (!this.document.hidden) {
+      this.iniciarCiclo();
+    }
+    this.document.addEventListener('visibilitychange', this.alCambiarVisibilidad);
   }
 
   ngOnDestroy(): void {
     clearTimeout(this.temporizadorInicial);
+    this.pausar();
+    this.document.removeEventListener('visibilitychange', this.alCambiarVisibilidad);
+  }
+
+  private iniciarCiclo(): void {
     clearInterval(this.temporizador);
+    this.temporizador = setInterval(() => this.consultar(), this.consultaMs);
+  }
+
+  private pausar(): void {
+    clearInterval(this.temporizador);
+    this.temporizador = null;
+  }
+
+  private reanudar(): void {
+    if (this.temporizador) return;
+    this.consultar();
+    this.iniciarCiclo();
   }
 
   get hayUrgente(): boolean {
@@ -50,7 +74,7 @@ export class NovedadesComponent implements OnInit, OnDestroy {
   }
 
   private consultar(): void {
-    if (!localStorage.getItem('token')) return;
+    if (!localStorage.getItem('token') || this.document.hidden) return;
     this.avisosService.pendientes().subscribe({
       next: lista => {
         const nuevos = (lista || []).filter(a => !this.avisos.some(v => v.idAviso === a.idAviso));

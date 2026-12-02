@@ -19,11 +19,11 @@
             <div class="grid-item grid-item-full">
                 <div class="two-column-widgets">
                     <!-- Columna Izquierda: Top Modelos Más Vendidos -->
-                    <app-top-modelos-widget [fechaInicio]="FechaInicioMes.toISOString().split('T')[0]" [fechaFinal]="fechaHoy.toISOString().split('T')[0]" [limite]="5" [titulo]="'Top 5 Modelos Más Vendidos'" (modeloClicked)="onWidgetInteraction($event)">
+                    <app-top-modelos-widget [fechaInicio]="FechaInicioMes.toISOString().split('T')[0]" [fechaFinal]="fechaHoy.toISOString().split('T')[0]" [limite]="5" [titulo]="'Top 5 Modelos Más Vendidos'" (modeloClicked)="onWidgetInteraction($event)" (cargaTerminada)="onWidgetCargado()">
                     </app-top-modelos-widget>
 
                     <!-- Columna Derecha: Top Equipos con Más Tiempo en Inventario -->
-                    <app-top-equipos-lentos-widget [limite]="5" [titulo]="'Top 5 Equipos con Más Tiempo en Inventario'" (equipoLentoClicked)="onWidgetInteraction($event)">
+                    <app-top-equipos-lentos-widget [limite]="5" [titulo]="'Top 5 Equipos con Más Tiempo en Inventario'" (equipoLentoClicked)="onWidgetInteraction($event)" (cargaTerminada)="onWidgetCargado()">
                     </app-top-equipos-lentos-widget>
                 </div>
             </div>
@@ -36,7 +36,9 @@
               <i class="bi bi-calendar-day me-2"></i>
               Este Día
             </label>
-                        <div class="grafico-responsive">
+                        <p *ngIf="cargandoDia" class="text-muted small mb-0" aria-live="polite">Cargando…</p>
+                        <p *ngIf="!cargandoDia && errorDia" class="text-danger small mb-0" aria-live="polite">No se pudo cargar. Recargue la página para intentar de nuevo.</p>
+                        <div class="grafico-responsive" *ngIf="!cargandoDia && !errorDia">
                             <ngx-charts-advanced-pie-chart [view]="view" [scheme]="colorScheme" [results]="singleVentasDia" [gradient]="gradient" (select)="onSelect($event)">
                             </ngx-charts-advanced-pie-chart>
                         </div>
@@ -52,7 +54,9 @@
               <i class="bi bi-calendar-week me-2"></i>
               Esta Semana
             </label>
-                        <div class="grafico-responsive">
+                        <p *ngIf="cargandoSemana" class="text-muted small mb-0" aria-live="polite">Cargando…</p>
+                        <p *ngIf="!cargandoSemana && errorSemana" class="text-danger small mb-0" aria-live="polite">No se pudo cargar. Recargue la página para intentar de nuevo.</p>
+                        <div class="grafico-responsive" *ngIf="!cargandoSemana && !errorSemana">
                             <ngx-charts-advanced-pie-chart [view]="view" [scheme]="Neon" [results]="singleVentasSemana" [gradient]="gradient" (select)="onSelect($event)" (activate)="onActivate($event)" (deactivate)="onDeactivate($event)">
                             </ngx-charts-advanced-pie-chart>
                         </div>
@@ -68,7 +72,9 @@
               <i class="bi bi-calendar-month me-2"></i>
               Este Mes
             </label>
-                        <div class="grafico-responsive">
+                        <p *ngIf="cargandoMes" class="text-muted small mb-0" aria-live="polite">Cargando…</p>
+                        <p *ngIf="!cargandoMes && errorMes" class="text-danger small mb-0" aria-live="polite">No se pudo cargar. Recargue la página para intentar de nuevo.</p>
+                        <div class="grafico-responsive" *ngIf="!cargandoMes && !errorMes">
                             <ngx-charts-advanced-pie-chart [view]="view" [scheme]="Ordinal" [results]="singleVentasMes" [gradient]="gradient" (select)="onSelect($event)" (activate)="onActivate($event)" (deactivate)="onDeactivate($event)">
                             </ngx-charts-advanced-pie-chart>
                         </div>

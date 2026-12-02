@@ -21,7 +21,13 @@
 
                         <!-- Campo de Búsqueda por Nombre o Teléfono -->
                         <div class="form-group mb-4">
-                            <input type="text" class="form-control modern-input busqueda-input" formControlName="criterio" placeholder="Nombre o teléfono del cliente" title="Busqueda" (keydown)="onEnter($event)" style="max-width: 260px; width: 100%;" />
+                            <div class="criterio-wrapper">
+                                <input type="text" enterkeyhint="search" autocomplete="off" class="form-control modern-input busqueda-input" formControlName="criterio" placeholder="Nombre o teléfono del cliente" title="Busqueda" aria-label="Nombre o teléfono del cliente" (keydown)="onEnter($event)" />
+                                <!-- Lupa solo en el móvil: hace lo mismo que Enter -->
+                                <button type="button" class="criterio-buscar-btn d-md-none" title="Buscar" aria-label="Buscar cliente" (click)="buscarPorCriterio()">
+                                    <i class="bi bi-search" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Filtro de Fecha -->

@@ -1,11 +1,11 @@
 import { Component, OnInit, Input, Output, EventEmitter, OnDestroy } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EquipoService } from 'src/app/core/services/equipo.service';
 import { DashboardAnalyticsService } from 'src/app/core/services/dashboard-analytics.service';
 import { LoginService } from 'src/app/auth/login.service';
 import { TopModeloInsight } from 'src/app/core/interfaces/dashboard-ia.interface';
-import { EquipoVendidoFilter, EquipoVendido } from 'src/app/core/interfaces/equipo.interface';
+import { EquipoVendido } from 'src/app/core/interfaces/equipo.interface';
 import { formatearMonto, formatearNumero } from 'src/app/core/utils/formato';
 
 @Component({
@@ -21,9 +21,13 @@ export class TopModelosWidgetComponent implements OnInit, OnDestroy {
   @Input() titulo: string = 'Top 5 Modelos Más Vendidos';
 
   @Output() modeloClicked = new EventEmitter<string>(); // Emitir cuando el usuario hace click en un modelo
+  /** Avisa al Dashboard que termino la carga (bien o con error), para escalonar las demas consultas. */
+  @Output() cargaTerminada = new EventEmitter<void>();
 
   topModelos: TopModeloInsight[] = [];
-  equiposCompletos: EquipoVendido[] = []; // Guardar todos los equipos
+  cargandoDetalle = false;
+  errorDetalle = false;
+  private detalleSubscription?: Subscription;
   modeloSeleccionado: TopModeloInsight | null = null;
   equiposDelModelo: EquipoVendido[] = [];
   mostrarDetalle: boolean = false;
@@ -108,44 +112,22 @@ export class TopModelosWidgetComponent implements OnInit, OnDestroy {
       this.fechaFinal = this.formatearFecha(hoy);
     }
 
-    const filtro: EquipoVendidoFilter = {
-      almacen: 4, // Sucursal 4 = Todas las sucursales
-      fechaInicioFactura: this.fechaInicio,
-      fechaFinalFactura: this.fechaFinal,
-      suplidor: '',
-      vendedor: '',
-      imei: '',
-      telefono: 0,
-      fechaRegistro: '',
-      ID_Modelo: 0,
-      fechaInicio: '',
-      fechaFinal: '',
-      pageIndex: 1,
-      pageSize: 999999 // Traer todos para análisis
-    };
-
-    this.equipoService.getEquipoVendidoParaInsights(filtro)
+    // Rendimiento (Fase 3): la base devuelve el top ya agrupado (antes se traian todos los equipos vendidos
+    // del periodo con pageSize 999999 y se agrupaban aqui). Sucursal 4 = todas.
+    this.equipoService.getDashboardTopModelos(this.fechaInicio, this.fechaFinal, this.limite, 4)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (equipos) => {
-          if (equipos && equipos.length > 0) {
-            // Guardar equipos completos para el detalle
-            this.equiposCompletos = equipos;
-
-            // Procesar con IA en el cliente
-            this.topModelos = this.analyticsService.analizarTopModelos(equipos, this.limite);
-            this.isLoading = false;
-          } else {
-            this.topModelos = [];
-            this.equiposCompletos = [];
-            this.isLoading = false;
-          }
+        next: (resumen) => {
+          this.topModelos = this.analyticsService.construirTopModelos(resumen);
+          this.isLoading = false;
+          this.cargaTerminada.emit();
         },
         error: (error) => {
           console.error('[TopModelosWidget] Error al cargar top modelos:', error);
           this.hasError = true;
           this.errorMessage = 'Error al cargar datos. Intente nuevamente.';
           this.isLoading = false;
+          this.cargaTerminada.emit();
         }
       });
   }
@@ -272,32 +254,47 @@ export class TopModelosWidgetComponent implements OnInit, OnDestroy {
     return suma / this.topModelos.length;
   }
 
-  // Mostrar detalle de equipos vendidos por modelo
+  // Mostrar detalle de equipos vendidos por modelo.
+  // Rendimiento (Fase 3): los equipos del modelo se piden solo al abrir el detalle (mismo criterio que antes:
+  // descripcion sin espacios a los lados y sin distinguir mayusculas, mismo periodo y todas las sucursales).
   verDetalleModelo(modelo: TopModeloInsight): void {
     this.modeloSeleccionado = modelo;
 
     // 📊 Emitir evento para tracking en el componente padre
     this.modeloClicked.emit(`Top Equipos Vendidos - ${modelo.modelo}`);
 
-    // Filtrar los equipos que pertenecen a este modelo
-    this.equiposDelModelo = this.equiposCompletos.filter(
-      equipo => equipo.descripcion.trim().toLowerCase() === modelo.modelo.trim().toLowerCase()
-    );
-
-    // Ordenar por fecha de venta descendente (más recientes primero)
-    this.equiposDelModelo.sort((a, b) => {
-      const fechaA = new Date(a.fechaFacturado || a.fechaRegistro);
-      const fechaB = new Date(b.fechaFacturado || b.fechaRegistro);
-      return fechaB.getTime() - fechaA.getTime();
-    });
-
+    this.equiposDelModelo = [];
+    this.cargandoDetalle = true;
+    this.errorDetalle = false;
     this.mostrarDetalle = true;
+
+    this.detalleSubscription?.unsubscribe();
+    this.detalleSubscription = this.equipoService
+      .getDashboardTopModelosDetalle(modelo.modelo, this.fechaInicio, this.fechaFinal, 4)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (equipos) => {
+          // Ordenar por fecha de venta descendente (más recientes primero)
+          this.equiposDelModelo = (equipos || []).sort((a, b) => {
+            const fechaA = new Date(a.fechaFacturado || a.fechaRegistro);
+            const fechaB = new Date(b.fechaFacturado || b.fechaRegistro);
+            return fechaB.getTime() - fechaA.getTime();
+          });
+          this.cargandoDetalle = false;
+        },
+        error: () => {
+          this.cargandoDetalle = false;
+          this.errorDetalle = true;
+        }
+      });
   }
 
   cerrarDetalle(): void {
+    this.detalleSubscription?.unsubscribe();
     this.mostrarDetalle = false;
     this.modeloSeleccionado = null;
     this.equiposDelModelo = [];
+    this.cargandoDetalle = false;
   }
 
   // Formatear fecha para mostrar

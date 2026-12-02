@@ -208,59 +208,84 @@ obtenerEquiposDisponibles(resetPage: boolean = true) {
 
 
 
+  // Al cambiar filtros (resetPage) los conteos por modelo necesitan toda la consulta: se pide todo en UNA sola
+  // llamada y la página se recorta aquí (mismo orden del SP). Antes eran dos llamadas: la página y luego todo.
+  // Al cambiar de página o de tamaño (resetPage = false) se sigue pidiendo solo la página al servidor.
+  const consulta = resetPage
+    ? { ...this.filter, pageIndex: 1, pageSize: this.PAGE_SIZE_TODOS }
+    : this.filter;
+
   this.subscription = this.equipoService
-    .getEquipoDisponible(this.filter)
-    .subscribe((equipo) => {
-      const [primerRegistro] = equipo;
-      const record = primerRegistro?.totalRecord || 0;
-      const totalInventario = primerRegistro?.totalInventario || 0;
-
-      this.obtenerTotalEquipos(record);
-      this.obtenerTotalInventario(totalInventario);
-      this.loading.hideLoading();
-      this.isLoading = false;
-
-      if (primerRegistro) {
-        this.totalRecord = primerRegistro.totalRecord;
-        this.line = primerRegistro.line;
-        this.lastLine = primerRegistro.lastLine;
-      }
-
-      this.equiposDisponibles = equipo;
-
-      // El endpoint pagina los resultados; consultar el mismo filtro sin paginación
-      // para que los conteos representen toda la consulta y no solo la página visible.
-      if (resetPage) {
-        if (record === 0) {
-          this.equiposPorModelo = [];
-        } else {
-          this.conteoModelosSubscription = this.equipoService
-            .getEquipoDisponible({ ...this.filter, pageIndex: 1, pageSize: record })
-            .subscribe({
-              next: (todosLosEquipos) => {
-                const conteos = new Map<number, { idModelo: number; modelo: string; cantidad: number }>();
-                todosLosEquipos.forEach((item) => {
-                  const modelo = conteos.get(item.idModelo);
-                  if (modelo) {
-                    modelo.cantidad++;
-                  } else {
-                    conteos.set(item.idModelo, {
-                      idModelo: item.idModelo,
-                      modelo: item.descripcion || 'Modelo sin descripción',
-                      cantidad: 1
-                    });
-                  }
-                });
-                this.equiposPorModelo = Array.from(conteos.values())
-                  .sort((a, b) => a.modelo.localeCompare(b.modelo, 'es'));
-              },
-              error: () => {
-                this.equiposPorModelo = [];
-              }
-            });
+    .getEquipoDisponible(consulta)
+    .subscribe({
+      next: (respuesta) => {
+        let equipo = respuesta;
+        if (resetPage) {
+          this.equiposPorModelo = this.contarPorModelo(respuesta);
+          equipo = this.recortarPagina(respuesta);
         }
+
+        const [primerRegistro] = equipo;
+        const record = primerRegistro?.totalRecord || 0;
+        const totalInventario = primerRegistro?.totalInventario || 0;
+
+        this.obtenerTotalEquipos(record);
+        this.obtenerTotalInventario(totalInventario);
+        this.loading.hideLoading();
+        this.isLoading = false;
+
+        if (primerRegistro) {
+          this.totalRecord = primerRegistro.totalRecord;
+          this.line = primerRegistro.line;
+          this.lastLine = primerRegistro.lastLine;
+        }
+
+        this.equiposDisponibles = equipo;
+      },
+      error: () => {
+        this.loading.hideLoading();
+        this.isLoading = false;
+        if (resetPage) {
+          this.equiposPorModelo = [];
+        }
+        this.toast.error('No se pudieron cargar los equipos disponibles. Intente de nuevo.', 'Error');
       }
     });
+}
+
+/** Tamaño de página para traer toda la consulta (igual que el widget del Dashboard). */
+private readonly PAGE_SIZE_TODOS = 999999;
+
+/** Conteo de equipos por modelo sobre toda la consulta, ordenado por nombre. */
+private contarPorModelo(todosLosEquipos: EquipoDisponible[]): { idModelo: number; modelo: string; cantidad: number }[] {
+  const conteos = new Map<number, { idModelo: number; modelo: string; cantidad: number }>();
+  todosLosEquipos.forEach((item) => {
+    const modelo = conteos.get(item.idModelo);
+    if (modelo) {
+      modelo.cantidad++;
+    } else {
+      conteos.set(item.idModelo, {
+        idModelo: item.idModelo,
+        modelo: item.descripcion || 'Modelo sin descripción',
+        cantidad: 1
+      });
+    }
+  });
+  return Array.from(conteos.values())
+    .sort((a, b) => a.modelo.localeCompare(b.modelo, 'es'));
+}
+
+/**
+ * Página actual tomada de la consulta completa. Las líneas se calculan como el SP:
+ * Linea = inicio + 1; Ultima_Linea = mínimo entre fin de página y total.
+ */
+private recortarPagina(todosLosEquipos: EquipoDisponible[]): EquipoDisponible[] {
+  const total = todosLosEquipos.length;
+  const tamano = Number(this.filter.pageSize) || 10;
+  const pagina = Number(this.filter.pageIndex) || 1;
+  const inicio = (pagina - 1) * tamano;
+  const fin = Math.min(inicio + tamano, total);
+  return todosLosEquipos.slice(inicio, fin).map((e) => ({ ...e, line: inicio + 1, lastLine: fin }));
 }
   printReportEquipoDisponibles() {
     this.loading.showLoading();

@@ -14,6 +14,7 @@ import {
 import { APIURL } from "src/app/config/url";
 import { Observable } from 'rxjs';
 import { EquipoRecepcionConsulta, DefaultFilter } from '../interfaces/equipo.interface';
+import { DashboardEquipoLentoResumen, DashboardTopModeloResumen } from '../interfaces/dashboard-ia.interface';
 
 @Injectable({
     providedIn:'root'
@@ -100,6 +101,37 @@ export class EquipoService{
         EquipoVendido.fechaFinalFactura;
 
         return this.http.get<EquipoVendido[]>(`${APIURL.Equipo.Consulta.EquipoVendido}?`+ search)
+    }
+    // ===== Dashboard (Fase 3): widgets agrupados en la base =====
+    getDashboardTopModelos(fechaInicioFactura: string, fechaFinalFactura: string, limite: number, almacen: number = 4): Observable<DashboardTopModeloResumen[]> {
+        const params = new HttpParams()
+            .set('fechaInicioFactura', fechaInicioFactura || '')
+            .set('fechaFinalFactura', fechaFinalFactura || '')
+            .set('almacen', String(almacen))
+            .set('limite', String(limite));
+        return this.http.get<DashboardTopModeloResumen[]>(APIURL.Equipo.Consulta.DashboardTopModelos, { params });
+    }
+    getDashboardTopModelosDetalle(modelo: string, fechaInicioFactura: string, fechaFinalFactura: string, almacen: number = 4): Observable<EquipoVendido[]> {
+        const params = new HttpParams()
+            .set('modelo', modelo || '')
+            .set('fechaInicioFactura', fechaInicioFactura || '')
+            .set('fechaFinalFactura', fechaFinalFactura || '')
+            .set('almacen', String(almacen));
+        return this.http.get<EquipoVendido[]>(APIURL.Equipo.Consulta.DashboardTopModelosDetalle, { params });
+    }
+    /** ahora: fecha y hora local del navegador (yyyy-MM-ddTHH:mm:ss); los dias en inventario se cuentan hasta ese momento. */
+    getDashboardEquiposLentos(ahora: string, limite: number, almacen: number = 4): Observable<DashboardEquipoLentoResumen[]> {
+        const params = new HttpParams()
+            .set('ahora', ahora)
+            .set('almacen', String(almacen))
+            .set('limite', String(limite));
+        return this.http.get<DashboardEquipoLentoResumen[]>(APIURL.Equipo.Consulta.DashboardEquiposLentos, { params });
+    }
+    getDashboardEquiposLentosDetalle(modelo: string, almacen: number = 4): Observable<EquipoDisponible[]> {
+        const params = new HttpParams()
+            .set('modelo', modelo || '')
+            .set('almacen', String(almacen));
+        return this.http.get<EquipoDisponible[]>(APIURL.Equipo.Consulta.DashboardEquiposLentosDetalle, { params });
     }
     GetTransferenciaEquipos(Sucursal_Salida: number,Sucursal_Destino: number,FechaInicio: string,FechaFinal: string):Observable<EquipoAlmacenTransferirArrayRetorno[]>{
       const search =

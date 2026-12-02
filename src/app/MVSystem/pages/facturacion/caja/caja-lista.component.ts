@@ -1,5 +1,6 @@
 // Eliminado getter duplicado fuera de la clase
-import { Component, OnInit, Output, EventEmitter } from '@angular/core';
+import { Component, OnDestroy, OnInit, Output, EventEmitter } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { PreFacturasService, PreFactura } from 'src/app/core/services/prefacturas.service';
 import { LoginService } from 'src/app/auth/login.service';
 import { MantenimientoService } from 'src/app/core/services/mantenimiento.service';
@@ -15,7 +16,8 @@ import { DetallePago } from '../facturacion-registro/pago-mixto/pago-mixto.compo
   templateUrl: './caja-lista.component.html',
   styleUrls: ['./caja-lista.component.css']
 })
-export class CajaListaComponent implements OnInit {
+export class CajaListaComponent implements OnInit, OnDestroy {
+  private consultaLista?: Subscription;
   /**
    * Detecta si la pantalla es móvil (ancho menor a 600px)
    */
@@ -258,7 +260,9 @@ export class CajaListaComponent implements OnInit {
   executeSearch(searchTerm: string): void {
     if (searchTerm.length >= this.minSearchLength || searchTerm.length === 0) {
       this.loading = true;
-      this.preFacturasService.listarPreFacturas({ Estado: this.estadoConsulta, criterio: searchTerm }).subscribe({
+      // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+      this.consultaLista?.unsubscribe();
+      this.consultaLista = this.preFacturasService.listarPreFacturas({ Estado: this.estadoConsulta, criterio: searchTerm }).subscribe({
         next: (data) => {
           this.preFacturas = data;
           this.loading = false;
@@ -302,6 +306,14 @@ export class CajaListaComponent implements OnInit {
   usuarioAnulo(pf: PreFactura): string {
     const usuario = pf.usuario_Procesamiento;
     return usuario && usuario !== 'suser_sname()' ? usuario : '—';
+  }
+
+  // Al salir de la pantalla: no dejar búsquedas pendientes (temporizador) ni consultas en curso
+  ngOnDestroy(): void {
+    if (this.searchTimeout) {
+      clearTimeout(this.searchTimeout);
+    }
+    this.consultaLista?.unsubscribe();
   }
 
   ngOnInit(): void {
@@ -375,7 +387,9 @@ export class CajaListaComponent implements OnInit {
     this.loading = true;
     this.error = null;
 
-    this.preFacturasService.listarPreFacturas({ Estado: this.estadoConsulta }).subscribe({
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.consultaLista?.unsubscribe();
+    this.consultaLista = this.preFacturasService.listarPreFacturas({ Estado: this.estadoConsulta }).subscribe({
       next: (data) => {
         this.preFacturas = data || [];
         this.loading = false;

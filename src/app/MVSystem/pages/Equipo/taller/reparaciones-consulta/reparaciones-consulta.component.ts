@@ -100,6 +100,8 @@ export class ReparacionesConsultaComponent implements OnInit, OnDestroy {
     this.tracking.trackPageView('MNU_CONS_REPARACIONES', 'PageView').subscribe();
   }
 
+  private consultaReparaciones?: Subscription;
+
   ngOnDestroy(): void {
     this.destroy$.next(true);
     this.destroy$.complete();
@@ -183,7 +185,9 @@ export class ReparacionesConsultaComponent implements OnInit, OnDestroy {
       pageSize: this.pageSize
     };
 
-    this.mantenimientoService.getReparacionesLista(filtros)
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.consultaReparaciones?.unsubscribe();
+    this.consultaReparaciones = this.mantenimientoService.getReparacionesLista(filtros)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {

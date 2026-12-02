@@ -72,6 +72,11 @@ export let APIURL = {
             EquipoDisponibleFT: API + 'Equipos/Equipo_Busca_Disponible',
             EquipoBuscaDisponible: API + 'Equipos',
             EquipoVendido: API + 'Equipos/GetEquiposVendidos',
+            // Dashboard (Fase 3): widgets agrupados en la base; el detalle se pide al abrirlo
+            DashboardTopModelos: API + 'Equipos/Dashboard/TopModelos',
+            DashboardTopModelosDetalle: API + 'Equipos/Dashboard/TopModelosDetalle',
+            DashboardEquiposLentos: API + 'Equipos/Dashboard/EquiposLentos',
+            DashboardEquiposLentosDetalle: API + 'Equipos/Dashboard/EquiposLentosDetalle',
             EquipoTransferenciasConsulta: API + 'Equipos/GetTransferenciaEquipos',
             EquipoTransferenciasDetalleConsulta: API + 'Equipos/GetDetalleTransferenciaEquipos',
             EquipoModificarEstatus: API + 'Equipos/GetEquipoPreciosEstatusByImei',

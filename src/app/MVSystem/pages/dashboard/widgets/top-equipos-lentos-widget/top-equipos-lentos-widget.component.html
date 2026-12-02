@@ -125,6 +125,8 @@
 
             <!-- Lista de equipos -->
             <div class="equipos-detalle-list">
+                <p *ngIf="cargandoDetalle" class="text-muted small" aria-live="polite">Cargando…</p>
+                <p *ngIf="errorDetalle" class="text-danger small" aria-live="polite">No se pudo cargar el detalle. Ciérrelo y ábralo de nuevo.</p>
                 <div class="equipo-detalle-item" *ngFor="let eq of equiposDelModelo">
                     <div class="equipo-detalle-header">
                         <span class="imei">IMEI: {{ eq.imei }}</span>

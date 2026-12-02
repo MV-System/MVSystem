@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { EquipoVendido } from '../interfaces/equipo.interface';
 import {
   TopModeloInsight,
+  DashboardTopModeloResumen,
   RentabilidadModelo,
   VendedorPerformance,
   RotacionInventario,
@@ -30,6 +31,28 @@ export class DashboardAnalyticsService {
   // ============================================================================
   // 1. ANÁLISIS DE TOP MODELOS MÁS VENDIDOS
   // ============================================================================
+
+  /**
+   * Top modelos a partir de los totales que ya agrupo la base (Equipos/Dashboard/TopModelos, ya ordenados y limitados).
+   * Mismas formulas que analizarTopModelos: ganancia, margen, velocidad de venta y ranking.
+   */
+  construirTopModelos(resumen: DashboardTopModeloResumen[]): TopModeloInsight[] {
+    return (resumen || []).map((r, index) => {
+      const ganancia = r.totalVentas - r.totalCostos;
+      const margen = r.totalVentas > 0 ? (ganancia / r.totalVentas) * 100 : 0;
+      return {
+        ranking: index + 1,
+        modelo: r.modelo,
+        cantidadVendida: r.cantidadVendida,
+        totalVentas: r.totalVentas,
+        gananciaTotal: ganancia,
+        margenPromedio: margen,
+        diasPromedioRotacion: r.diasPromedioRotacion,
+        velocidadVenta: this.clasificarVelocidadVenta(r.diasPromedioRotacion),
+        tendencia: 'stable' as 'up' | 'down' | 'stable'
+      };
+    });
+  }
 
   analizarTopModelos(equipos: EquipoVendido[], limite: number = 5): TopModeloInsight[] {
     if (!equipos || equipos.length === 0) return [];

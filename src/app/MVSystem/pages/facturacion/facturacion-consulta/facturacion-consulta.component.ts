@@ -127,6 +127,7 @@ export class FacturacionConsultaComponent implements OnInit, OnDestroy {
   EstadoFactura: string="A"; // Activas
   isLoading: boolean = false; // Variable para controlar el estado de carga
   subs: Subscription[] = [];
+  private consultaFacturas?: Subscription;
   title: string = "Consulta Facturas";
   breadcrumbItem: string = "Consulta Facturas"
   breadcrumb: string = "Consulta"
@@ -246,6 +247,8 @@ export class FacturacionConsultaComponent implements OnInit, OnDestroy {
     this.facturas = []; // Limpiar facturas antes de la nueva búsqueda
     this.resetearSeleccionFactura();
 
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.consultaFacturas?.unsubscribe();
     const sub = this.mantenimientoService.getFacturas(this.modelFacturaFilter())
   .subscribe({
     next: (facturas) => {
@@ -275,6 +278,7 @@ export class FacturacionConsultaComponent implements OnInit, OnDestroy {
       this.loading.hideLoading();
     }
   });
+    this.consultaFacturas = sub;
     this.subs.push(sub);
   }
   getDetalleFactura(facturaONumero: FacturaConsulta | number){

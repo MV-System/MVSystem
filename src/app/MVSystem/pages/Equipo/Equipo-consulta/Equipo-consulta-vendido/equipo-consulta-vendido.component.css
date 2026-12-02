@@ -1174,3 +1174,45 @@ td {
 .scrollable-table td.code {
     min-width: 151px;
 }
+
+
+/* Botón buscar (lupa) en el móvil: a la derecha del campo; la X queda a su izquierda */
+
+.search-input-wrapper .mobile-search-input {
+    padding-right: 5.5rem;
+}
+
+.search-input-wrapper .mobile-search-btn {
+    position: absolute;
+    right: 0.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 50%;
+    padding: 0;
+    cursor: pointer;
+    color: #667eea;
+    font-size: 1.15rem;
+    z-index: 1;
+    touch-action: manipulation;
+}
+
+.search-input-wrapper .mobile-search-btn:hover,
+.search-input-wrapper .mobile-search-btn:focus-visible {
+    background: rgba(102, 126, 234, 0.1);
+}
+
+.search-input-wrapper .clear-search-btn {
+    right: 2.9rem;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

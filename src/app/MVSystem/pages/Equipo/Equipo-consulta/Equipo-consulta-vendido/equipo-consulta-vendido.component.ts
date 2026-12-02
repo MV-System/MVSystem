@@ -77,7 +77,8 @@ export class EquipoConsultaVendidoComponent implements OnInit, OnDestroy,OnChang
     this.tracking.trackPageView('equiposVendidosMenu', 'PageView').subscribe();
   }
   ngOnDestroy(): void {
-    this.subscription.unsubscribe();
+    clearTimeout(this.imeiTimer);
+    this.subscription?.unsubscribe();
   }
   // Este método se llama cuando cambia el número de elementos por página
   onPageSizeChange() {
@@ -101,6 +102,11 @@ export class EquipoConsultaVendidoComponent implements OnInit, OnDestroy,OnChang
   isLoading: boolean = false; // Variable para controlar el estado de carga
   isLoadingInsights: boolean = false; // Variable para controlar el estado de carga de insights
   subscription!: Subscription;
+  // Rendimiento: busqueda por IMEI/telefono sin consultas repetidas
+  private readonly ESPERA_IMEI_MS = 450;
+  private imeiTimer?: ReturnType<typeof setTimeout>;
+  private ultimoImeiBuscado = '';
+  private ultimoTelefonoBuscado = '';
   isPrint: boolean = false;
   totalFacturado:  number = 0;
   totalGanancia:   number = 0;
@@ -331,9 +337,13 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
     return filtro;
   }
 
-  // Busca solo con los 10 digitos del telefono, al presionar Enter o al dejar el campo vacio
+  // Busca solo con los 10 digitos del telefono, al presionar Enter o al dejar el campo vacio.
+  // Rendimiento: no consulta si los digitos no cambiaron desde la ultima busqueda (letras, teclas repetidas).
   onSearchByTelefono(event?: KeyboardEvent) {
-    const telefono = (this.form.controls.telefono.value || '').toString().replace(/\D/g, '');
+    const telefono = this.digitosTelefono();
+    if (telefono === this.ultimoTelefonoBuscado) {
+      return;
+    }
     if (event && event.key === 'Enter') {
       this.obtenerEquiposVendidos();
       return;
@@ -345,6 +355,56 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
     if (telefono.length === 10 || telefono.length === 0) {
       this.obtenerEquiposVendidos();
     }
+  }
+
+  // Evento "search" del campo (la X nativa del navegador). Enter ya lo maneja keyup: aqui solo el campo vaciado.
+  onTelefonoSearch() {
+    if (this.digitosTelefono() === '') {
+      this.onSearchByTelefono();
+    }
+  }
+
+  private digitosTelefono(): string {
+    return (this.form.controls.telefono.value || '').toString().replace(/\D/g, '');
+  }
+
+  // IMEI: espera a que se deje de teclear; Enter busca de inmediato. No consulta si el valor no cambio.
+  onImeiKeyup(event: KeyboardEvent) {
+    // Tab, flechas, Shift, etc. no cambian el texto
+    if (event.key !== 'Enter' && event.key.length > 1 && event.key !== 'Backspace' && event.key !== 'Delete') {
+      return;
+    }
+    clearTimeout(this.imeiTimer);
+    if (this.valorImei() === this.ultimoImeiBuscado) {
+      return;
+    }
+    if (event.key === 'Enter') {
+      this.obtenerEquiposVendidos();
+      return;
+    }
+    this.imeiTimer = setTimeout(() => {
+      if (this.valorImei() !== this.ultimoImeiBuscado) {
+        this.obtenerEquiposVendidos();
+      }
+    }, this.ESPERA_IMEI_MS);
+  }
+
+  // Lupa del móvil: igual que Enter (no repite la búsqueda si el valor no cambió)
+  buscarImei(): void {
+    clearTimeout(this.imeiTimer);
+    if (this.valorImei() !== this.ultimoImeiBuscado) {
+      this.obtenerEquiposVendidos();
+    }
+  }
+
+  buscarTelefono(): void {
+    if (this.digitosTelefono() !== this.ultimoTelefonoBuscado) {
+      this.obtenerEquiposVendidos();
+    }
+  }
+
+  private valorImei(): string {
+    return (this.form.controls.imei.value || '').toString().trim();
   }
   obtenerTotalEquipos(cantidadEquipo: number){
     // this.equipoQuantity = interval(10).pipe(take(cantidadEquipo + 1));
@@ -381,6 +441,10 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
   }
 
   obtenerEquiposVendidos() {
+    // Rendimiento: lo que se busca ahora queda como referencia para no repetir la misma busqueda
+    clearTimeout(this.imeiTimer);
+    this.ultimoImeiBuscado = this.valorImei();
+    this.ultimoTelefonoBuscado = this.digitosTelefono();
     this.isLoading = true;
     this.isLoadingInsights = true;
     this.getValueFilterForm();
@@ -395,6 +459,8 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
     };
 
 
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.subscription?.unsubscribe();
     this.subscription = this.equipoService
       .getEquipoVendidoParaInsights(filtroCompleto)
       .subscribe({

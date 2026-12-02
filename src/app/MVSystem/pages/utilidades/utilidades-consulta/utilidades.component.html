@@ -41,7 +41,7 @@
               <i class="bi bi-building text-primary me-2"></i>
               Sucursal
             </label>
-                        <select class="form-select form-select-modern" formControlName="almacen" (change)="GetUtilidades()">
+                        <select class="form-select form-select-modern" formControlName="almacen">
               <option *ngFor="let almacen of almacenes" [value]="almacen.iD_Almacen">
                 {{ almacen.descripcion }}
               </option>

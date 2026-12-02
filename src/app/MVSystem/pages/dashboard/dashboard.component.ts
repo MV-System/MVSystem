@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { concat, defer, EMPTY, Observable, Subscription } from 'rxjs';
+import { catchError, tap } from 'rxjs/operators';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { IMyDrpOptions } from 'mydaterangepicker';
 import { ToastrService } from 'ngx-toastr';
@@ -14,7 +16,22 @@ import { UserTrackingService } from 'src/app/core/services/user-tracking.service
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css']
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
+
+// Rendimiento (Fase 3): estado de carga por tarjeta y escalonamiento de consultas
+cargandoDia = true;
+cargandoSemana = true;
+cargandoMes = true;
+errorDia = false;
+errorSemana = false;
+errorMes = false;
+private readonly WIDGETS_ARRIBA = 2;               // Top modelos y Top equipos lentos
+private readonly ESPERA_MAXIMA_WIDGETS_MS = 20000; // respaldo si un widget no avisa
+private widgetsCargados = 0;
+private utilidadesIniciadas = false;
+private temporizadorUtilidades?: ReturnType<typeof setTimeout>;
+private utilidadesSubscription?: Subscription;
+private filtrosUtilidades: utilidadesFiltros[] = [];
 
 // Options
 view: [number, number] = [600, 180];
@@ -154,95 +171,100 @@ const filterSemana: utilidadesFiltros = {
     sucursal: 4//this.loginService.getUserIdSucursal, // Asegúrate de que esto retorne el valor correcto
 
   };
-  //this.loading.showLoading();
-  // Cargar utilidades
+  // Rendimiento (Fase 3): las consultas van escalonadas. Primero cargan los dos widgets de arriba (lo visible);
+  // cuando ambos terminan, Utilidades del dia, la semana y el mes, una tras otra. Cada tarjeta muestra "Cargando…".
   // Solo quien tiene el permiso de Utilidades ve este panel; sin él, el API responde 403 y no se consulta.
+  this.filtrosUtilidades = [filterDia, filterSemana, filterMes];
   if (this.VerFormConsultaUtilidades()) {
-    this.GetUtilidadesDia(filterDia);
-    this.GetUtilidadesSemana(filterSemana);
-    this.GetUtilidadesMes(filterMes);
+    // Respaldo: si un widget no avisa a tiempo, las utilidades cargan igual.
+    this.temporizadorUtilidades = setTimeout(() => this.cargarUtilidadesEnOrden(), this.ESPERA_MAXIMA_WIDGETS_MS);
   }
-  //this.loading.hideLoading();
-}
-GetUtilidadesDia(filterDia: utilidadesFiltros) {
-  //this.loading.showLoading();
-
-  this.UtilidadesServices
-    .GetUtilidades(filterDia)
-    .subscribe(
-      (equipos: Utilidades) => {
-        if (equipos) {
-          this.data = equipos; // Asigna el primer objeto a data
-          this.singleVentasDia = [
-            { "name": "Equipos", "value": Math.round(this.data.venta_Equipos) },
-  { "name": "Acc.", "value": Math.round(this.data.venta_Accesorios) },
-  { "name": "Desblq.", "value": Math.round(this.data.venta_Desbloqueos) },
-  { "name": "Reps.", "value": Math.round(this.data.venta_Reparaciones) }
-          ];
-          //this.loading.hideLoading(); // Terminar carga
-        } else {
-          this.toastr.warning('No se encontraron utilidades.');
-        }
-      },
-      (error) => {
-        console.error('Error al obtener utilidades:', error);
-        this.toastr.error('Error al cargar datos de utilidades');
-      }
-    );
-}
-GetUtilidadesSemana(filterSemana: utilidadesFiltros) {
-  //this.loading.showLoading();
-
-  this.UtilidadesServices
-    .GetUtilidades(filterSemana)
-    .subscribe(
-      (equipos: Utilidades) => {
-        if (equipos) {
-          this.data = equipos; // Asigna el primer objeto a data
-          this.singleVentasSemana = [
-            { "name": "Equipos", "value": Math.round(this.data.venta_Equipos) },
-  { "name": "Acc.", "value": Math.round(this.data.venta_Accesorios) },
-  { "name": "Desblq.", "value": Math.round(this.data.venta_Desbloqueos) },
-  { "name": "Reps.", "value": Math.round(this.data.venta_Reparaciones) }
-          ];
-         // this.loading.hideLoading(); // Terminar carga
-        } else {
-          this.toastr.warning('No se encontraron utilidades.');
-        }
-      },
-      (error) => {
-        console.error('Error al obtener utilidades:', error);
-        this.toastr.error('Error al cargar datos de utilidades');
-      }
-    );
-    //this.loading.hideLoading();
 }
 
-GetUtilidadesMes(filterMes: utilidadesFiltros) {
-  this.loading.showLoading();
+ngOnDestroy(): void {
+  clearTimeout(this.temporizadorUtilidades);
+  this.utilidadesSubscription?.unsubscribe();
+}
 
-  this.UtilidadesServices
-    .GetUtilidades(filterMes)
-    .subscribe(
-      (equipos: Utilidades) => {
-        if (equipos) {
-          this.data = equipos; // Asigna el primer objeto a data
-          this.singleVentasMes = [
+/** Lo llama cada widget de arriba al terminar (bien o con error). Con los dos listos, siguen las utilidades. */
+onWidgetCargado(): void {
+  this.widgetsCargados++;
+  if (this.widgetsCargados >= this.WIDGETS_ARRIBA) {
+    this.cargarUtilidadesEnOrden();
+  }
+}
+
+/** Dia → semana → mes, de a una consulta a la vez; un error en una no detiene las siguientes. Solo corre una vez. */
+private cargarUtilidadesEnOrden(): void {
+  if (this.utilidadesIniciadas || !this.VerFormConsultaUtilidades()) {
+    return;
+  }
+  this.utilidadesIniciadas = true;
+  clearTimeout(this.temporizadorUtilidades);
+
+  const [filterDia, filterSemana, filterMes] = this.filtrosUtilidades;
+  this.utilidadesSubscription = concat(
+    this.GetUtilidadesDia(filterDia),
+    this.GetUtilidadesSemana(filterSemana),
+    this.GetUtilidadesMes(filterMes)
+  ).subscribe();
+}
+
+GetUtilidadesDia(filterDia: utilidadesFiltros): Observable<unknown> {
+  this.cargandoDia = true;
+  this.errorDia = false;
+  return this.consultarUtilidades(filterDia,
+    (serie) => this.singleVentasDia = serie,
+    (error) => { this.errorDia = error; this.cargandoDia = false; });
+}
+
+GetUtilidadesSemana(filterSemana: utilidadesFiltros): Observable<unknown> {
+  this.cargandoSemana = true;
+  this.errorSemana = false;
+  return this.consultarUtilidades(filterSemana,
+    (serie) => this.singleVentasSemana = serie,
+    (error) => { this.errorSemana = error; this.cargandoSemana = false; });
+}
+
+GetUtilidadesMes(filterMes: utilidadesFiltros): Observable<unknown> {
+  this.cargandoMes = true;
+  this.errorMes = false;
+  return this.consultarUtilidades(filterMes,
+    (serie) => this.singleVentasMes = serie,
+    (error) => { this.errorMes = error; this.cargandoMes = false; });
+}
+
+/**
+ * Una consulta de Utilidades para una tarjeta. Mismo procesamiento y mismos avisos que antes;
+ * el error no corta la cadena (las demás tarjetas cargan igual).
+ */
+private consultarUtilidades(
+  filtro: utilidadesFiltros,
+  asignarSerie: (serie: { name: string; value: number }[]) => void,
+  terminar: (huboError: boolean) => void
+): Observable<unknown> {
+  return defer(() => this.UtilidadesServices.GetUtilidades(filtro)).pipe(
+    tap((equipos: Utilidades) => {
+      if (equipos) {
+        this.data = equipos;
+        asignarSerie([
           { "name": "Equipos", "value": Math.round(this.data.venta_Equipos) },
-  { "name": "Acc.", "value": Math.round(this.data.venta_Accesorios) },
-  { "name": "Desblq.", "value": Math.round(this.data.venta_Desbloqueos) },
-  { "name": "Reps.", "value": Math.round(this.data.venta_Reparaciones) }
-          ];
-          this.loading.hideLoading();
-        } else {
-          this.toastr.warning('No se encontraron utilidades.');
-        }
-      },
-      (error) => {
-        console.error('Error al obtener utilidades:', error);
-        this.toastr.error('Error al cargar datos de utilidades');
+          { "name": "Acc.", "value": Math.round(this.data.venta_Accesorios) },
+          { "name": "Desblq.", "value": Math.round(this.data.venta_Desbloqueos) },
+          { "name": "Reps.", "value": Math.round(this.data.venta_Reparaciones) }
+        ]);
+      } else {
+        this.toastr.warning('No se encontraron utilidades.');
       }
-    );
+      terminar(false);
+    }),
+    catchError((error) => {
+      console.error('Error al obtener utilidades:', error);
+      this.toastr.error('Error al cargar datos de utilidades');
+      terminar(true);
+      return EMPTY;
+    })
+  );
 }
 
 onSelect(data: any): void {}

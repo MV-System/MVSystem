@@ -7,6 +7,24 @@ import { EquipoVendido } from './equipo.interface';
 // ============================================================================
 // Top Modelos Más Vendidos
 // ============================================================================
+/** Totales por modelo que devuelve Equipos/Dashboard/TopModelos (el front calcula ranking, margen y velocidad). */
+export interface DashboardTopModeloResumen {
+    modelo: string;
+    cantidadVendida: number;
+    totalVentas: number;
+    totalCostos: number;
+    diasPromedioRotacion: number;
+}
+
+/** Totales por modelo que devuelve Equipos/Dashboard/EquiposLentos (el front calcula categoria y sugerencia). */
+export interface DashboardEquipoLentoResumen {
+    modelo: string;
+    diasPromedio: number;
+    cantidadEquipos: number;
+    costoTotal: number;
+    almacen: string;
+}
+
 export interface TopModeloInsight {
     ranking: number;
     modelo: string;
