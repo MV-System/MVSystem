@@ -611,36 +611,10 @@ onModalClose(rep: any) {
     // Actualizamos el precio manualmente
     currentFormGroup.get('precio')?.setValue(newPrecio);
 
-    // Verificar si el valor del precio ha sido modificado
-    const precioOriginal = currentFormGroup.get('articulo')?.value?.precio_Detalle || 0; // Precio original del artículo seleccionado
-
-  // Si el precio ha sido modificado, lo dejamos tal cual, sino lo mantenemos como estaba
-    if (newPrecio !== precioOriginal) {
-    // Recalcular el subtotal con el nuevo precio
-    const cantidad = currentFormGroup.get('cantidad')?.value;
-    let subTotal = this.calcularSubTotalArticulo(newPrecio, cantidad);
-
-    // Si la tienda asume ITBIS, extraer ITBIS del subTotal
-    if (this.asumeItbis && this.isAsumeItbisActivo()) {
-      const itbisRate = this.asumeItbis.itbiS_Valor * 100;
-      subTotal = subTotal / (itbisRate / 100 + 1);
-      subTotal = Number(subTotal.toFixed(2));
-    }
-
-    // Actualizamos el subtotal en el formulario
-    currentFormGroup.get('subTotal')?.setValue(subTotal);
-
-    // Recalcular el total (Subtotal - Descuento)
-    const descuento = currentFormGroup.get('descuento')?.value || 0;
-    const total = subTotal - descuento;
-
-    // Actualizamos el total en el formulario
-    currentFormGroup.get('total')?.setValue(total);
-  } else {
-    // Si el precio no ha sido modificado, no hacemos nada
-
-  }
-    // Actualizamos los valores generales si es necesario
+    // El subtotal, el ITBIS y el total de la línea los recalcula refreshGeneralValues desde
+    // precio x cantidad - descuento, según el comprobante y si la tienda asume el ITBIS.
+    // (Antes, con ITBIS incluido, aquí el total de la línea quedaba SIN ITBIS y la factura se
+    // enviaba a la DGII con el ITBIS contado dos veces.)
     this.refreshGeneralValues();
 
     // Validar precio vs costo al cambiar precio o descuento
@@ -1341,24 +1315,39 @@ else
 
       // si la factura lleva itbis pero ya el precio tiene incluido el itbis (TIENDA ASUME)
       if (this.isAsumeItbisActivo()) {
-        // El total YA incluye ITBIS, extraer
-        this.itbis = Number(((this.total / (itbisRate / 100 + 1)) * (itbisRate / 100)).toFixed(2));
-        const totalSinItbis = this.total - this.itbis;
-        this.total = Number(this.total.toFixed(2));
-        this.subTotal = Number((totalSinItbis).toFixed(2));
+        // Cada línea se recalcula desde precio x cantidad - descuento (el precio YA incluye ITBIS):
+        //   total = precio x cantidad - descuento; ITBIS = parte del total; subTotal = total - ITBIS (sin ITBIS).
+        // Así la línea cuadra aunque se cambie el precio o el comprobante después de agregar el artículo
+        // (antes solo se repartía el ITBIS y el subTotal/total de la línea quedaban como estaban).
+        this.subTotal = 0;
+        this.descuento = 0;
+        this.itbis = 0;
+        this.total = 0;
 
-        // Distribuir ITBIS proporcionalmente a cada artículo
-        if (totalSinItbis > 0) {
-          for (let a = 0; a < this.articulos().length; a++) {
-            const control = this.articulos().controls[a] as FormGroup;
-            const articuloTotal = control.get('total')?.value || 0;
-            const itbisArticulo = (articuloTotal / this.total) * this.itbis;
-            const itbisRedondeado = Number(itbisArticulo.toFixed(2));
-            control.patchValue({
-              itbis: itbisRedondeado
-            });
-          }
+        for (let a = 0; a < this.articulos().length; a++) {
+          const control = this.articulos().controls[a] as FormGroup;
+          const precio = Number(control.get('precio')?.value) || 0;
+          const cantidad = Number(control.get('cantidad')?.value) || 1;
+          const descuento = Number(control.get('descuento')?.value) || 0;
+          const totalArticulo = Number((this.calcularSubTotalArticulo(precio, cantidad) - descuento).toFixed(2));
+          const subTotalArticulo = Number((totalArticulo / (itbisRate / 100 + 1)).toFixed(2));
+          const itbisArticulo = Number((totalArticulo - subTotalArticulo).toFixed(2));
+
+          control.patchValue({
+            subTotal: subTotalArticulo,
+            itbis: itbisArticulo,
+            total: totalArticulo
+          });
+
+          this.subTotal += subTotalArticulo;
+          this.descuento += descuento;
+          this.itbis += itbisArticulo;
+          this.total += totalArticulo;
         }
+
+        this.itbis = Number(this.itbis.toFixed(2));
+        this.subTotal = Number(this.subTotal.toFixed(2));
+        this.total = Number(this.total.toFixed(2));
       }
       // si la factura lleva itbis pero la empresa se lo suma al precio (EMPRESA SUMA)
       else {
