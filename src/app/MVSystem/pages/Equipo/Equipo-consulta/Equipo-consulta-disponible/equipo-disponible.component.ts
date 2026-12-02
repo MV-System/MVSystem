@@ -260,6 +260,7 @@ private readonly PAGE_SIZE_TODOS = 999999;
 private contarPorModelo(todosLosEquipos: EquipoDisponible[]): { idModelo: number; modelo: string; cantidad: number }[] {
   const conteos = new Map<number, { idModelo: number; modelo: string; cantidad: number }>();
   todosLosEquipos.forEach((item) => {
+    if (!item) return; // fila vacía: no cuenta (antes tampoco se contaba)
     const modelo = conteos.get(item.idModelo);
     if (modelo) {
       modelo.cantidad++;
@@ -285,7 +286,7 @@ private recortarPagina(todosLosEquipos: EquipoDisponible[]): EquipoDisponible[] 
   const pagina = Number(this.filter.pageIndex) || 1;
   const inicio = (pagina - 1) * tamano;
   const fin = Math.min(inicio + tamano, total);
-  return todosLosEquipos.slice(inicio, fin).map((e) => ({ ...e, line: inicio + 1, lastLine: fin }));
+  return todosLosEquipos.slice(inicio, fin).map((e) => (e ? { ...e, line: inicio + 1, lastLine: fin } : e));
 }
   printReportEquipoDisponibles() {
     this.loading.showLoading();

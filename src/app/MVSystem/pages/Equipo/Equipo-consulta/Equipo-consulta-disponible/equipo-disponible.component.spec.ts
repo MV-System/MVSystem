@@ -221,12 +221,15 @@ describe('EquipoDisponibleComponent', () => {
   });
 
   describe('Data Loading - obtenerEquiposDisponibles()', () => {
+    // Rendimiento (Fase 3): al abrir o filtrar se pide la consulta completa UNA vez y la pagina se recorta en el front
     it('should load equipos disponibles successfully', () => {
       component.obtenerEquiposDisponibles();
 
       expect(mockLoadingService.showLoading).toHaveBeenCalled();
-      expect(mockEquipoService.getEquipoDisponible).toHaveBeenCalledWith(component.filter);
-      expect(component.equiposDisponibles).toEqual(mockEquiposDisponibles);
+      expect(mockEquipoService.getEquipoDisponible).toHaveBeenCalledTimes(1);
+      expect(mockEquipoService.getEquipoDisponible).toHaveBeenCalledWith({ ...component.filter, pageIndex: 1, pageSize: 999999 });
+      // Pagina 1 de 10 sobre 2 filas: las 2 filas, con las lineas calculadas como el SP (1 al 2)
+      expect(component.equiposDisponibles).toEqual(mockEquiposDisponibles.map(e => ({ ...e, line: 1, lastLine: 2 })));
       expect(component.equipoQuantity).toBe(100);
       expect(component.totalInventario).toBe(95000);
       expect(mockLoadingService.hideLoading).toHaveBeenCalled();
@@ -238,7 +241,35 @@ describe('EquipoDisponibleComponent', () => {
 
       expect(component.totalRecord).toBe(100);
       expect(component.line).toBe(1);
-      expect(component.lastLine).toBe(10);
+      expect(component.lastLine).toBe(2);
+    });
+
+    it('should count equipos per model from the same single request', () => {
+      component.obtenerEquiposDisponibles();
+
+      expect(mockEquipoService.getEquipoDisponible).toHaveBeenCalledTimes(1);
+      expect(component.equiposPorModelo.length).toBe(2);
+      expect(component.equiposPorModelo.every(m => m.cantidad === 1)).toBe(true);
+    });
+
+    it('should cut the requested page from the full result', () => {
+      component.filter.pageSize = 1;
+      component.filter.pageIndex = 2;
+      spyOn(component, 'onFilterPropHasValue'); // mantener la pagina 2
+
+      component.obtenerEquiposDisponibles();
+
+      expect(component.equiposDisponibles.length).toBe(1);
+      expect(component.equiposDisponibles[0].imei).toBe(mockEquiposDisponibles[1].imei);
+      expect(component.line).toBe(2);
+      expect(component.lastLine).toBe(2);
+    });
+
+    it('should request only the page when changing page (no full query)', () => {
+      component.obtenerEquiposDisponibles(false);
+
+      expect(mockEquipoService.getEquipoDisponible).toHaveBeenCalledWith(component.filter);
+      expect(component.equiposDisponibles).toEqual(mockEquiposDisponibles);
     });
 
     it('should handle empty array response', () => {
