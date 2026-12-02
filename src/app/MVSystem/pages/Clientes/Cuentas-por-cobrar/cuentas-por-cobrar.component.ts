@@ -873,21 +873,8 @@ imprimirReciboAbono(idCliente: number, numeroFactura: number, debeRecargar: bool
     this.currentPage = index;
     this.filter.pageIndex = index;
 
-    this.ClienteService.getClientesConFacturasPendientes('','','').subscribe(
-      (data) => {
-        if (data.length) {
-        }
-        this.CLientesPorCobrar = data;
-      },
-      (error) => {
-        console.error("Error al obtener equipos disponibles:", error);
-      }
-    );
-
-
-
-
-    //this.obtenerClientes();
+    // Recarga con los filtros activos (fechas y criterio); antes recargaba con filtros vacios
+    this.obtenerClientes();
   }
   seleccionarFila(cliente: ClientesConFacturasPendientesRetorn): void {
     if (this.idClienteSeleccionado === cliente.id_Cliente) {
@@ -937,34 +924,24 @@ this.idClienteSeleccionado = idClienteSeleccionado;
     this.currentPage = 1;
     this.filter.pageIndex = 1;
 
-    this.ClienteService.getClientesConFacturasPendientes('','','').subscribe(
-      (data) => {
-        if (data.length) {
-        }
-        this.CLientesPorCobrar = data;
-      },
-      (error) => {
-        console.error("Error al obtener equipos disponibles:", error);
-      }
-    );
-
-
-    // Rehacer la consulta para actualizar los datos
-    //this.obtenerClientes();
+    // Rehacer la consulta con los filtros activos (fechas y criterio); antes recargaba con filtros vacios
+    this.obtenerClientes();
     this.isLoading = false;
   }
 
   onEnter(event: KeyboardEvent) {
 
   if (event.key === 'Enter') {  // Verifica si la tecla presionada es 'Enter'
-
-    const criterio = this.form.get('criterio')?.value;
-    this.filter.fechaInicio =''; // Fecha en formato yyyy-mm-dd
-    this.filter.fechaFinal = '';
-
-
-    this.obtenerClientes();  // Llama al método para obtener los clientes
+    event.preventDefault();     // el formulario no se envía aparte (una sola búsqueda)
+    this.buscarPorCriterio();
   }
+}
+
+/** Búsqueda por nombre o teléfono: la usan Enter y la lupa del móvil (busca sin el filtro de fechas, como antes). */
+buscarPorCriterio(): void {
+  this.filter.fechaInicio =''; // Fecha en formato yyyy-mm-dd
+  this.filter.fechaFinal = '';
+  this.obtenerClientes();  // Llama al método para obtener los clientes
 }
 onEnterAbono(event: KeyboardEvent, detalle: any) {
   // Verificar si la tecla presionada es Enter

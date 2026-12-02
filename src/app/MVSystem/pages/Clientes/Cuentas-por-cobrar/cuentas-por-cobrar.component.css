@@ -585,3 +585,54 @@ td {
     outline-offset: 2px;
     box-shadow: none;
 }
+
+
+/* Búsqueda por nombre o teléfono con lupa (la lupa solo se muestra en el móvil) */
+.criterio-wrapper {
+    position: relative;
+    max-width: 260px;
+    width: 100%;
+}
+
+.criterio-wrapper .busqueda-input {
+    width: 100%;
+}
+
+@media (max-width: 767.98px) {
+    .criterio-wrapper {
+        max-width: 100%;
+    }
+    .criterio-wrapper .busqueda-input {
+        padding-right: 3rem;
+    }
+}
+
+.criterio-buscar-btn {
+    position: absolute;
+    right: 0.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 50%;
+    padding: 0;
+    cursor: pointer;
+    color: #667eea;
+    font-size: 1.15rem;
+    touch-action: manipulation;
+}
+
+@media (max-width: 767.98px) {
+    .criterio-buscar-btn {
+        display: flex;
+    }
+}
+
+.criterio-buscar-btn:hover,
+.criterio-buscar-btn:focus-visible {
+    background: rgba(102, 126, 234, 0.1);
+}

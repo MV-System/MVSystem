@@ -1,10 +1,11 @@
 import { Component, OnInit, Input, Output, EventEmitter, OnDestroy } from '@angular/core';
 import { ValidatorPermissionService } from 'src/app/core/services/validator-permission.service';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EquipoService } from 'src/app/core/services/equipo.service';
 import { LoginService } from 'src/app/auth/login.service';
-import { EquipoDisponible, EquipoDisponibleParam } from 'src/app/core/interfaces/equipo.interface';
+import { EquipoDisponible } from 'src/app/core/interfaces/equipo.interface';
+import { DashboardEquipoLentoResumen } from 'src/app/core/interfaces/dashboard-ia.interface';
 import { formatearMonto, formatearNumero } from 'src/app/core/utils/formato';
 
 interface TopEquipoLentoInsight {
@@ -31,9 +32,13 @@ export class TopEquiposLentosWidgetComponent implements OnInit, OnDestroy {
   @Input() titulo: string = 'Top 5 Equipos con Más Tiempo en Inventario';
 
   @Output() equipoLentoClicked = new EventEmitter<string>(); // Emitir cuando el usuario hace click en un equipo lento
+  /** Avisa al Dashboard que termino la carga (bien o con error), para escalonar las demas consultas. */
+  @Output() cargaTerminada = new EventEmitter<void>();
 
   topEquiposLentos: TopEquipoLentoInsight[] = [];
-  equiposCompletos: EquipoDisponible[] = [];
+  cargandoDetalle = false;
+  errorDetalle = false;
+  private detalleSubscription?: Subscription;
   modeloSeleccionado: TopEquipoLentoInsight | null = null;
   equiposDelModelo: EquipoDisponible[] = [];
   mostrarDetalle: boolean = false;
@@ -110,39 +115,56 @@ export class TopEquiposLentosWidgetComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.hasError = false;
 
-    const filtro: EquipoDisponibleParam = {
-      almacen: 4, // Sucursal 4 = Todas las sucursales
-      suplidor: '',
-      imei: '',
-      modelo: '',
-      grupo: '',
-      pageIndex: 1,
-      pageSize: 999999, // Traer todos para análisis
-      fechaInicio: '',
-      fechaFinal: ''
-    };
-
-    this.equipoService.getEquipoDisponible(filtro)
+    // Rendimiento (Fase 3): la base devuelve el top ya agrupado (antes se traian todos los equipos disponibles
+    // con pageSize 999999 y se agrupaban aqui). Los dias se cuentan hasta la hora local del navegador, como antes.
+    this.equipoService.getDashboardEquiposLentos(this.ahoraLocal(), this.limite, 4)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (equipos) => {
-          if (equipos && equipos.length > 0) {
-            this.equiposCompletos = equipos;
-            this.topEquiposLentos = this.analizarTiempoEnInventario(equipos);
-            this.isLoading = false;
-          } else {
-            this.topEquiposLentos = [];
-            this.equiposCompletos = [];
-            this.isLoading = false;
-          }
+        next: (resumen) => {
+          this.topEquiposLentos = (resumen || []).map(r => this.construirInsight(r));
+          this.isLoading = false;
+          this.cargaTerminada.emit();
         },
         error: (error) => {
           console.error('[TopEquiposLentosWidget] Error al cargar equipos:', error);
           this.hasError = true;
           this.errorMessage = 'Error al cargar datos. Intente nuevamente.';
           this.isLoading = false;
+          this.cargaTerminada.emit();
         }
       });
+  }
+
+  /** Insight de un modelo con los totales de la base; misma categoria y sugerencia que analizarTiempoEnInventario. */
+  private construirInsight(r: DashboardEquipoLentoResumen): TopEquipoLentoInsight {
+    const { categoria, sugerencia } = this.categorizar(r.diasPromedio);
+    return {
+      modelo: r.modelo,
+      diasPromedio: r.diasPromedio,
+      cantidadEquipos: r.cantidadEquipos,
+      costoTotal: r.costoTotal,
+      almacen: r.almacen || 'N/A',
+      categoriaRotacion: categoria,
+      sugerencia,
+      equipos: [] // se piden al abrir el detalle
+    };
+  }
+
+  private categorizar(diasPromedio: number): { categoria: 'critico' | 'advertencia' | 'aceptable'; sugerencia: string } {
+    if (diasPromedio > 180) {
+      return { categoria: 'critico', sugerencia: 'Aplica descuento agresivo o considera devolución al suplidor' };
+    }
+    if (diasPromedio > 90) {
+      return { categoria: 'advertencia', sugerencia: 'Considera promoción o bundle para acelerar la venta' };
+    }
+    return { categoria: 'aceptable', sugerencia: 'Rotación normal, mantén el seguimiento' };
+  }
+
+  /** Fecha y hora local (yyyy-MM-ddTHH:mm:ss), la misma referencia que usaba calcularDiasEnInventario. */
+  private ahoraLocal(): string {
+    const d = new Date();
+    const dos = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
   }
 
   analizarTiempoEnInventario(equipos: EquipoDisponible[]): TopEquipoLentoInsight[] {
@@ -269,16 +291,36 @@ export class TopEquiposLentosWidgetComponent implements OnInit, OnDestroy {
     this.mensajeCarga = this.mensajesDisponibles[indiceAleatorio];
   }
 
+  // Rendimiento (Fase 3): los equipos del modelo se piden solo al abrir el detalle (mismo grupo exacto, orden por número)
   verDetalleModelo(modelo: TopEquipoLentoInsight): void {
     this.modeloSeleccionado = modelo;
-    this.equiposDelModelo = modelo.equipos;
+    this.equiposDelModelo = [];
+    this.cargandoDetalle = true;
+    this.errorDetalle = false;
     this.mostrarDetalle = true;
+
+    this.detalleSubscription?.unsubscribe();
+    this.detalleSubscription = this.equipoService.getDashboardEquiposLentosDetalle(modelo.modelo, 4)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (equipos) => {
+          modelo.equipos = equipos || [];
+          this.equiposDelModelo = modelo.equipos;
+          this.cargandoDetalle = false;
+        },
+        error: () => {
+          this.cargandoDetalle = false;
+          this.errorDetalle = true;
+        }
+      });
 
     // 📊 Emitir evento para tracking en el componente padre
     this.equipoLentoClicked.emit(`Top Equipos Lentos - ${modelo.modelo}`);
   }
 
   cerrarDetalle(): void {
+    this.detalleSubscription?.unsubscribe();
+    this.cargandoDetalle = false;
     this.mostrarDetalle = false;
     this.modeloSeleccionado = null;
     this.equiposDelModelo = [];

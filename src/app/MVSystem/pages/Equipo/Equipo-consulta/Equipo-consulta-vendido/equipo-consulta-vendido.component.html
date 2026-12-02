@@ -277,18 +277,24 @@
                     <!-- Búsqueda por teléfono -->
                     <div class="search-input-wrapper">
                         <i class="bi bi-telephone search-icon"></i>
-                        <input class="form-control mobile-search-input" placeholder="Teléfono del cliente…" formControlName="telefono" (keyup)="onSearchByTelefono($event)" (search)="onSearchByTelefono()" type="search" autocomplete="off">
+                        <input class="form-control mobile-search-input" placeholder="Teléfono del cliente…" formControlName="telefono" (keyup)="onSearchByTelefono($event)" (search)="onTelefonoSearch()" type="search" enterkeyhint="search" aria-label="Teléfono del cliente" autocomplete="off">
                         <button type="button" class="clear-search-btn" *ngIf="form.get('telefono')?.value" (click)="form.get('telefono')?.setValue(''); onSearchByTelefono()">
                             <i class="bi bi-x-circle-fill"></i>
+                        </button>
+                        <button type="button" class="mobile-search-btn" title="Buscar" aria-label="Buscar por teléfono" (click)="buscarTelefono()">
+                            <i class="bi bi-search" aria-hidden="true"></i>
                         </button>
                     </div>
 
                     <!-- Búsqueda por IMEI -->
                     <div class="search-input-wrapper">
                         <i class="bi bi-device-hdd search-icon"></i>
-                        <input class="form-control mobile-search-input" placeholder="IMEI del equipo…" formControlName="imei" (keyup)="obtenerEquiposVendidos()" type="search" autocomplete="off">
+                        <input class="form-control mobile-search-input" placeholder="IMEI del equipo…" formControlName="imei" (keyup)="onImeiKeyup($event)" type="search" enterkeyhint="search" aria-label="IMEI del equipo" spellcheck="false" autocomplete="off">
                         <button type="button" class="clear-search-btn" *ngIf="form.get('imei')?.value" (click)="form.get('imei')?.setValue(''); obtenerEquiposVendidos()">
                             <i class="bi bi-x-circle-fill"></i>
+                        </button>
+                        <button type="button" class="mobile-search-btn" title="Buscar" aria-label="Buscar por IMEI" (click)="buscarImei()">
+                            <i class="bi bi-search" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>

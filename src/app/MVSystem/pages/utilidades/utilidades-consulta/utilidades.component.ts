@@ -88,6 +88,9 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
   detalleAbonos: UtilidadAbonoDetalle[] = [];
   // Abonos del período para el resumen (aparte de la lista del modal)
   abonosResumen: UtilidadAbonoDetalle[] = [];
+  /** Filtro con el que se cargaron abonosResumen (null mientras carga o si falló). */
+  private abonosResumenClave: string | null = null;
+  private consultaAbonos?: Subscription;
   // Tarjetas de crédito: cantidad de abonos y de facturas saldadas en el período
   credito = { abonos: 0, facturasSaldadas: 0, gananciaSaldadas: 0 };
   resumen = {
@@ -187,6 +190,13 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
     this.errorDetalleAbonos = null;
     this.detalleAbonos = [];
 
+    // Rendimiento (d): si el resumen ya trajo los abonos de este mismo filtro, se reutilizan (antes se volvian a pedir)
+    if (this.abonosResumenClave !== null && this.abonosResumenClave === this.claveFiltro()) {
+      this.detalleAbonos = [...this.abonosResumen];
+      this.cargandoDetalleAbonos = false;
+      return;
+    }
+
     this.UtilidadesServices.GetDetalleAbonos(this.filter).subscribe({
       next: detalle => {
         this.detalleAbonos = detalle || [];
@@ -272,9 +282,14 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
   }
 
   cargarGananciaAbonos(): void {
-    this.UtilidadesServices.GetDetalleAbonos(this.filter).subscribe({
+    // Rendimiento: se cancela la consulta anterior y se recuerda con qué filtro se cargaron los abonos
+    const clave = this.claveFiltro();
+    this.abonosResumenClave = null;
+    this.consultaAbonos?.unsubscribe();
+    this.consultaAbonos = this.UtilidadesServices.GetDetalleAbonos(this.filter).subscribe({
       next: detalle => {
         this.abonosResumen = detalle || [];
+        this.abonosResumenClave = clave;
         this.recalcularResumen();
       },
       error: error => {
@@ -283,6 +298,11 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
         this.recalcularResumen();
       }
     });
+  }
+
+  /** Filtro actual como texto, para saber si los abonos cargados corresponden a él. */
+  private claveFiltro(): string {
+    return JSON.stringify(this.filter);
   }
 
   /**
@@ -514,7 +534,11 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelarAnimacion();
+    this.consultaUtilidades?.unsubscribe();
+    this.consultaAbonos?.unsubscribe();
   }
+
+  private consultaUtilidades?: Subscription;
 
   constructor(
     private loading: LoadingService,
@@ -628,7 +652,9 @@ createForm(){
   private cargarDatosIniciales() {
     this.loading.showLoading();
 
-    this.UtilidadesServices
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.consultaUtilidades?.unsubscribe();
+    this.consultaUtilidades = this.UtilidadesServices
       .GetUtilidades(this.filter)
       .subscribe({
         next: (equipos: Utilidades) => {
@@ -654,7 +680,9 @@ createForm(){
     // 📊 Tracking: Registro de consulta de utilidades
     this.tracking.trackAction('verUtilidadesToolStripMenuItem', 'Consulta').subscribe();
 
-    this.UtilidadesServices
+    // Rendimiento: se cancela la consulta anterior para que una respuesta vieja no pise a la nueva
+    this.consultaUtilidades?.unsubscribe();
+    this.consultaUtilidades = this.UtilidadesServices
       .GetUtilidades(this.filter)
       .subscribe({
         next: (equipos: Utilidades) => {
