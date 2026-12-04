@@ -20,6 +20,19 @@ export interface EquipoNumeroRegistro {
   numero_Registro: number;
 }
 
+/** Grupo de equipos agregados con las mismas características. */
+interface GrupoEquipos {
+  clave: string;
+  marca: string;
+  modelo: string;
+  config: string;
+  precioPorMayor: number;
+  precioDetalle: number;
+  costoMin: number;
+  costoMax: number;
+  equipos: EquipoObjRetorno[];
+}
+
 @Component({
   selector: 'app-equipo',
   templateUrl: './equipo-registro.component.html',
@@ -37,6 +50,49 @@ export class EquipoRegistroComponent implements OnInit {
   equipoValorRetorno: EquipoObjRetorno[] = [];
   /** Configuración guardada de cada laptop registrada en esta sesión (por IMEI), para mostrarla en el resumen. */
   configuracionesGuardadas: { [imei: string]: string } = {};
+
+  /** Equipos agregados agrupados por marca, modelo, configuración y precios. */
+  grupos: GrupoEquipos[] = [];
+  /** true = lista plana (detalle); false = lista agrupada. Solo en memoria. */
+  verDetalle = false;
+  /** Claves de los grupos desplegados. */
+  gruposAbiertos = new Set<string>();
+
+  /** Arma los grupos respetando el orden de la lista (los más nuevos primero) y limpia los desplegados que ya no existen. */
+  private recalcularGrupos() {
+    const mapa = new Map<string, GrupoEquipos>();
+    this.equipoValorRetorno.forEach(e => {
+      const config = (this.configuracionesGuardadas[e.imei] || '').trim();
+      const clave = [e.marca, e.modelo, config, e.precioPorMayor, e.precioDetalle].join('|');
+      const costo = Number(e.costo_Equipo);
+      let g = mapa.get(clave);
+      if (!g) {
+        g = {
+          clave, marca: e.marca, modelo: e.modelo, config,
+          precioPorMayor: e.precioPorMayor, precioDetalle: e.precioDetalle,
+          costoMin: costo, costoMax: costo, equipos: []
+        };
+        mapa.set(clave, g);
+      }
+      g.costoMin = Math.min(g.costoMin, costo);
+      g.costoMax = Math.max(g.costoMax, costo);
+      g.equipos.push(e);
+    });
+    this.grupos = Array.from(mapa.values());
+    this.gruposAbiertos.forEach(c => { if (!mapa.has(c)) { this.gruposAbiertos.delete(c); } });
+  }
+
+  alternarGrupo(clave: string) {
+    if (this.gruposAbiertos.has(clave)) { this.gruposAbiertos.delete(clave); }
+    else { this.gruposAbiertos.add(clave); }
+  }
+
+  grupoAbierto(clave: string): boolean {
+    return this.gruposAbiertos.has(clave);
+  }
+
+  trackByClave(_i: number, g: GrupoEquipos) { return g.clave; }
+  trackByImei(_i: number, e: EquipoObjRetorno) { return e.imei; }
 
   // Laptops: el ID del grupo se obtiene una vez por descripción y luego se compara por ID (R2)
   idGrupoLaptops: number | null = null;
@@ -423,6 +479,7 @@ export class EquipoRegistroComponent implements OnInit {
             return;
           } else {
             this.equipoValorRetorno.unshift(equipoRegistrado);
+            this.recalcularGrupos();
             this.toastr.success(equipoRegistrado.mensaje);
             this.formRegistro.get('IMEI')?.setValue('');
             if (configuracion) {
@@ -483,6 +540,7 @@ if (registroElement) {
 
         // Eliminar el equipo de la lista localmente
         this.equipoValorRetorno = this.equipoValorRetorno.filter(equipo => equipo.imei !== imei);
+        this.recalcularGrupos();
       },
       error: (err) => {
         this.isLoading = false;  // Terminar carga en caso de error
@@ -654,7 +712,10 @@ if (registroElement) {
     this.laptopsService.guardarConfiguracion(configuracion).subscribe({
       next: (guardada) => {
         const texto = guardada && guardada.length ? guardada[0].configuracion : null;
-        if (texto) { this.configuracionesGuardadas[configuracion.imei] = texto; }
+        if (texto) {
+          this.configuracionesGuardadas[configuracion.imei] = texto;
+          this.recalcularGrupos();
+        }
         this.toastr.success('Configuración de la laptop guardada.');
       },
       error: (err) => {

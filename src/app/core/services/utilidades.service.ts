@@ -21,15 +21,21 @@ export class UtilidadesService {
     queryParams = queryParams.append("FI", facturaReq.FI)
     queryParams = queryParams.append("FF", facturaReq.FF)
     queryParams = queryParams.append("sucursal", facturaReq.sucursal)
+    if (facturaReq.vendedor && facturaReq.vendedor > 0) {
+      queryParams = queryParams.append("vendedor", facturaReq.vendedor)
+    }
     return this.http.get<Utilidades>(`${APIURL.Utilidades.GetUtilidades}`,{  params: queryParams })
 
   }
 
   GetDetalleAbonos(facturaReq: utilidadesFiltros): Observable<UtilidadAbonoDetalle[]> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('FI', facturaReq.FI)
       .set('FF', facturaReq.FF)
       .set('sucursal', String(facturaReq.sucursal));
+    if (facturaReq.vendedor && facturaReq.vendedor > 0) {
+      params = params.set('vendedor', String(facturaReq.vendedor));
+    }
 
     return this.http.get<UtilidadAbonoDetalle[]>(APIURL.Utilidades.GetDetalleAbonos, { params });
   }

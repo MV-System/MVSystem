@@ -22,6 +22,8 @@ export interface PreFactura {
   descuento: number;
   itbis: number;
   abono: number | null;
+  iD_Tipo_Pagos_Abono?: number | null;
+  tipo_Pago_Abono?: string | null; // Descripción del tipo de pago del abono (lista de Caja)
   tiempo_Credito: string | null;
   total: number;
   cantidad_Articulos: number;

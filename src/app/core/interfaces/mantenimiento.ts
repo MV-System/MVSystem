@@ -101,6 +101,7 @@ export interface FacturaRegistro {
     subTotal: number;
     total: number;
     abono: number;
+    idTipoPagoAbono?: number | null;
     descuento: number;
 
     cantidadArticulos: number;

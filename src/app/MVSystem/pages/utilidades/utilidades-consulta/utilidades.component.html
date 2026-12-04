@@ -36,7 +36,7 @@
                             Usa un período rápido o selecciona un rango personalizado
             </small>
                     </div>
-                    <div class="col-md-6" *ngIf="SelectSucursal()">
+                    <div class="col-md-3" *ngIf="SelectSucursal()">
                         <label class="form-label fw-semibold">
               <i class="bi bi-building text-primary me-2"></i>
               Sucursal
@@ -48,6 +48,21 @@
             </select>
                         <small class="form-text text-muted">
               Filtra por sucursal específica
+            </small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold" for="filtroVendedorUtilidades">
+              <i class="bi bi-person text-primary me-2"></i>
+              Vendedor
+            </label>
+                        <select id="filtroVendedorUtilidades" class="form-select form-select-modern" formControlName="vendedor">
+              <option value="">Todos</option>
+              <option *ngFor="let v of vendedores" [value]="v.iD_Vendedor">
+                {{ v.nombres }} {{ v.apellidos }}
+              </option>
+            </select>
+                        <small class="form-text text-muted">
+              Filtra por vendedor de la factura
             </small>
                     </div>
                 </div>
