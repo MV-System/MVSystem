@@ -23,7 +23,11 @@
                                         <ng-select formControlName="articulo" [items]="accesoriosBuffer" id="articulo" required [clearable]="false" [readonly]="isArticuloReadonly(i)" [virtualScroll]="true" appendTo="body" bindLabel="accesorio_Descripcion" [addTag]="addArticuloByImei" placeholder="Buscar artículo o IMEI…"
                                             (search)="onSearchAccesorio($event, i)" (keydown.enter)="cantidadInput.focus()" (change)="obtenerDetalleFactura(i); cantidadInput.focus()">
                                             <ng-template ng-label-tmp ng-option-tmp let-articulo="item">
-                                                <span>{{ articulo.accesorio_Descripcion | titlecase }}</span>
+                                                <span>{{ esLibre(articulo) ? articulo.accesorio_Descripcion : (articulo.accesorio_Descripcion | titlecase) }}</span>
+                                                <span class="badge rounded-pill bg-light text-secondary border fw-normal ms-1" *ngIf="esLibre(articulo)" title="Artículo libre: no está en el inventario">libre</span>
+                                            </ng-template>
+                                            <ng-template ng-tag-tmp let-search="searchTerm">
+                                                {{ esTextoImei(search) ? 'Buscar IMEI «' + search + '»' : 'Agregar «' + search + '» como artículo libre' }}
                                             </ng-template>
                                         </ng-select>
                                     </td>
@@ -75,6 +79,13 @@
                                 <label class="mobile-label">Artículo</label>
                                 <ng-select formControlName="articulo" [items]="accesoriosBuffer" required [clearable]="false" [readonly]="isArticuloReadonly(i)" [virtualScroll]="true" appendTo="body" bindLabel="accesorio_Descripcion" [addTag]="addArticuloByImei" (search)="onSearchAccesorio($event, i)"
                                     (change)="obtenerDetalleFactura(i)" placeholder="Seleccionar artículo…">
+                                    <ng-template ng-label-tmp ng-option-tmp let-articulo="item">
+                                        <span>{{ articulo.accesorio_Descripcion }}</span>
+                                        <span class="badge rounded-pill bg-light text-secondary border fw-normal ms-1" *ngIf="esLibre(articulo)" title="Artículo libre: no está en el inventario">libre</span>
+                                    </ng-template>
+                                    <ng-template ng-tag-tmp let-search="searchTerm">
+                                        {{ esTextoImei(search) ? 'Buscar IMEI «' + search + '»' : 'Agregar «' + search + '» como artículo libre' }}
+                                    </ng-template>
                                 </ng-select>
                             </div>
 

@@ -22,6 +22,11 @@ import { CatalogosService } from 'src/app/core/services/catalogos.service';
 import { LoginService } from 'src/app/auth/login.service';
 import { formatearMonto } from 'src/app/core/utils/formato';
 
+/** Artículo libre de cotización (no está en el inventario): tipo 6 en Tipos_Cata; el API lo guarda con código LIBRE. */
+export const ARTICULO_LIBRE_TIPO = 6;
+/** Largo de Detalle_Cotizacion.Descripcion. */
+export const ARTICULO_LIBRE_LARGO = 100;
+
 @Component({
   selector: 'app-cotizacion-list',
   templateUrl: './cotizacion-list.component.html',
@@ -74,10 +79,61 @@ export class CotizacionListComponent implements OnInit, OnChanges {
       this.asumeItbis = itbis;
     });
   }
-  addArticuloByImei = (imei: string) => {
+  /** Lo escrito parece un IMEI (solo dígitos, 10 o más): si no está disponible se avisa y no se agrega como libre. */
+  esTextoImei(texto: string): boolean {
+    return /^\d{10,}$/.test((texto || '').trim());
+  }
+
+  esLibre(articulo: any): boolean {
+    return articulo?.idTipo === ARTICULO_LIBRE_TIPO;
+  }
+
+  /**
+   * Artículo libre: no existe en el inventario. Lleva la descripción escrita, precio editable
+   * (empieza en 0, sin regla de costo) y no tiene existencia que validar.
+   */
+  private crearArticuloLibre(texto: string): AccesorioLista | null {
+    const descripcion = texto.trim();
+    if (descripcion.length > ARTICULO_LIBRE_LARGO) {
+      this.toastr.error(`La descripción del artículo libre no puede pasar de ${ARTICULO_LIBRE_LARGO} caracteres.`);
+      return null;
+    }
+    return {
+      accesorio_Descripcion: descripcion,
+      modelo: '',
+      // Id único en la pantalla (para no confundirlo con otra línea libre); el API lo guarda como LIBRE
+      id: `LIBRE-${Date.now()}-${++this.contadorLibres}`,
+      codigo_Barra: 0,
+      precio_Detalle: 0,
+      precio_Por_Mayor: 0,
+      costo_Equipo: 0,
+      cantidad: 0,
+      idTipo: ARTICULO_LIBRE_TIPO,
+      disponible: '',
+      mensaje: '',
+    };
+  }
+  private contadorLibres = 0;
+
+  /**
+   * Texto escrito que no está en la lista de accesorios:
+   * - con espacios: es una descripción, se agrega como artículo libre;
+   * - una sola palabra: se busca como IMEI/serial; si no está disponible, se agrega como libre;
+   * - solo dígitos (IMEI): si no está disponible se avisa como antes (no se agrega como libre).
+   */
+  addArticuloByImei = (texto: string) => {
+    const imei = (texto || '').trim();
     return new Promise((resolve) => {
+      if (!imei) { resolve(null); return; }
+
+      if (/\s/.test(imei)) {
+        resolve(this.agregarLibreALista(imei));
+        return;
+      }
+
+      const esImei = this.esTextoImei(imei);
       this.catalogosService
-        .buscarEquipoDisponible(imei, '2')
+        .buscarEquipoDisponible(imei, '2', true)
         .pipe(takeUntil(this.destroy$))
         .subscribe((equipos) => {
           if (equipos && equipos.precioDetalle > 0) {
@@ -104,13 +160,28 @@ export class CotizacionListComponent implements OnInit, OnChanges {
             this.accesorios.push(articulo);
             this.accesoriosBuffer.push(articulo);  // Agregar al buffer
             resolve(articulo);
-          } else {
+          } else if (esImei) {
             this.toastr.error(`El imei ${imei} no es válido o ya se vendió`);
             resolve(null);
+          } else {
+            resolve(this.agregarLibreALista(imei));
+          }
+        }, () => {
+          // No existe en el inventario (404): IMEI → aviso; otro texto → artículo libre
+          if (esImei) {
+            this.toastr.error(`El imei ${imei} no es válido o ya se vendió`);
+            resolve(null);
+          } else {
+            resolve(this.agregarLibreALista(imei));
           }
         });
     });
   };
+
+  /** El libre queda solo en su renglón (ng-select lo agrega a sus opciones); no entra a la lista de accesorios. */
+  private agregarLibreALista(texto: string): AccesorioLista | null {
+    return this.crearArticuloLibre(texto);
+  }
   deleteArticulo(index: number) {
     this.articulos.removeAt(index);
 
@@ -201,8 +272,10 @@ export class CotizacionListComponent implements OnInit, OnChanges {
     // Identificador real: IMEI en equipos, código del accesorio en accesorios (texto, no número:
     // un IMEI de 15 dígitos pierde precisión como número).
     currentArticulo.idEquipo = articulo.id ?? articulo.idEquipo ?? 0;
-    currentArticulo.descripcion =
-      articulo.accesorio_Descripcion + '  ' + articulo.modelo;
+    // El artículo libre se guarda con la descripción tal como se escribió
+    currentArticulo.descripcion = this.esLibre(articulo)
+      ? articulo.accesorio_Descripcion
+      : articulo.accesorio_Descripcion + '  ' + articulo.modelo;
     currentArticulo.precioDetalle = articulo.precio_Detalle;
     currentArticulo.precioMayor = articulo.precio_Por_Mayor;
 
@@ -369,6 +442,8 @@ export class CotizacionListComponent implements OnInit, OnChanges {
       itbis: itbisArticulo,
     });
     this.onApplyItbis();
+    // El artículo libre no tiene existencia que validar
+    if (this.esLibre(currentArticulo.articulo)) return Number(cantidadElegida);
     return Number(cantidadElegida) > cantidadStockAccesorio ?
            this.toastr.info(`Inventario insuficiente, cantidad disponible: ${cantidadStockAccesorio}`) :
            Number(cantidadElegida);
@@ -648,7 +723,7 @@ export class CotizacionListComponent implements OnInit, OnChanges {
     for (let i = 0; i < this.articulos.length; i++) {
       const articulo = this.articulos.at(i).value;
 
-      if (!articulo.articulo) continue;
+      if (!articulo.articulo || this.esLibre(articulo.articulo)) continue;
 
       const cantidadDisponible = Number(articulo.articulo.cantidad || 0);
       const cantidadSolicitada = Number(articulo.cantidad || 0);

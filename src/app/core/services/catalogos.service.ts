@@ -83,12 +83,14 @@ export class CatalogosService {
     return this.http.get<Grupo[]>(APIURL.Catalogos.gruposLista);
   }
 
-  buscarEquipoDisponible(equipo: string, Id_Almacen: string): Observable<Equipo> {
+  /** @param silencioso true: si no existe (404) no muestra el aviso global; quien llama decide qué hacer. */
+  buscarEquipoDisponible(equipo: string, Id_Almacen: string, silencioso = false): Observable<Equipo> {
     // Usar HttpParams para manejar automáticamente la codificación de caracteres especiales
     const params = new HttpParams()
       .set('Equipo', equipo)        // ✅ Angular maneja automáticamente el & y otros caracteres especiales
       .set('Id_Almacen', Id_Almacen);
 
-    return this.http.get<Equipo>(APIURL.Equipo.Consulta.EquipoDisponibleFT, { params });
+    const headers = silencioso ? { 'X-Uso-Silencioso': '1' } : undefined;
+    return this.http.get<Equipo>(APIURL.Equipo.Consulta.EquipoDisponibleFT, { params, headers });
   }
 }
