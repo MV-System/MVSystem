@@ -164,3 +164,28 @@ main.main {
         transform: rotate(360deg);
     }
 }
+
+/* Equipos agregados: vista agrupada */
+
+.fila-grupo {
+    cursor: pointer;
+}
+
+.fila-grupo:hover > td {
+    background-color: rgba(70, 127, 241, 0.08);
+}
+
+.fila-hija > td {
+    background-color: rgba(0, 0, 0, 0.03);
+}
+
+.btn-chevron {
+    color: #467ff1;
+    line-height: 1;
+}
+
+.btn-chevron:focus-visible {
+    outline: 2px solid #467ff1;
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+}

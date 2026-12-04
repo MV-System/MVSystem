@@ -226,6 +226,10 @@
                             <h5 class="form-title small mb-0">
                                 <i class="bi bi-list-check me-2 text-primary"></i> Equipos agregados ({{equipoValorRetorno.length}})
                             </h5>
+                            <div class="form-check form-switch mb-0 mx-2">
+                                <input class="form-check-input" type="checkbox" role="switch" id="switchVerDetalle" [(ngModel)]="verDetalle">
+                                <label class="form-check-label small" for="switchVerDetalle">Ver detalle</label>
+                            </div>
                             <button class="btn-imprimir-reporte" (click)="imprimirReporte()" [disabled]="isPrinting" title="Imprimir reporte">
                                 <i class="bi" [ngClass]="isPrinting ? 'bi-hourglass-split spin' : 'bi-printer-fill'"></i>
                                 <span>{{ isPrinting ? 'Generando…' : 'Imprimir' }}</span>
@@ -235,24 +239,70 @@
                             <table class="table table-hover table-striped modern-table align-middle table-sm">
                                 <thead class="table-primary">
                                     <tr>
-                                        <th style="width: 5%">#</th>
-                                        <th style="width: 25%">IMEI</th>
-                                        <th style="width: 20%">Modelo</th>
-                                        <th style="width: 15%" *ngIf="puedeVerCosto()">Costo</th>
-                                        <th style="width: 20%">Mayor/Det.</th>
-                                        <th style="width: 15%" class="text-center">Acción</th>
+                                        <th class="d-none d-sm-table-cell">#</th>
+                                        <th>IMEI</th>
+                                        <th>Modelo</th>
+                                        <th *ngIf="puedeVerCosto()">Costo</th>
+                                        <th>Mayor/Det.</th>
+                                        <th class="text-center">Acción</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    <tr *ngFor="let equipo of equipoValorRetorno;let i = index">
-                                        <td><span class="badge bg-primary">{{i + 1}}</span></td>
-                                        <td><span class="fw-semibold small">{{equipo.imei}}</span></td>
-                                        <td class="small">
+                                <!-- Vista agrupada (por defecto) -->
+                                <tbody *ngIf="!verDetalle">
+                                    <ng-container *ngFor="let g of grupos; let i = index; trackBy: trackByClave">
+                                        <tr class="fila-grupo" (click)="alternarGrupo(g.clave)">
+                                            <td class="d-none d-sm-table-cell"><span class="badge bg-primary">{{i + 1}}</span></td>
+                                            <td>
+                                                <button type="button" class="btn btn-link btn-sm p-0 btn-chevron" aria-label="Ver equipos"
+                                                    [attr.aria-expanded]="grupoAbierto(g.clave)"
+                                                    (click)="$event.stopPropagation(); alternarGrupo(g.clave)">
+                                                    <i class="bi" [ngClass]="grupoAbierto(g.clave) ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+                                                </button>
+                                                <span class="badge bg-secondary ms-1">×{{g.equipos.length}}</span>
+                                            </td>
+                                            <td class="small text-break">
+                                                <span class="fw-semibold">{{g.marca}} {{g.modelo}}</span>
+                                                <div *ngIf="g.config" class="text-muted small text-break">{{g.config}}</div>
+                                            </td>
+                                            <td class="small" *ngIf="puedeVerCosto()">
+                                                <ng-container *ngIf="g.costoMin === g.costoMax; else rangoCosto">{{g.costoMin | currency}}</ng-container>
+                                                <ng-template #rangoCosto>{{g.costoMin | currency}} – {{g.costoMax | currency}}</ng-template>
+                                            </td>
+                                            <td class="small">
+                                                <div>Mayor: {{g.precioPorMayor | currency}}</div>
+                                                <div>Det.: {{g.precioDetalle | currency}}</div>
+                                            </td>
+                                            <td></td>
+                                        </tr>
+                                        <ng-container *ngIf="grupoAbierto(g.clave)">
+                                            <tr class="fila-hija" *ngFor="let equipo of g.equipos; trackBy: trackByImei">
+                                                <td class="d-none d-sm-table-cell"></td>
+                                                <td colspan="2"><span class="fw-semibold small text-break">{{equipo.imei}}</span></td>
+                                                <td *ngIf="puedeVerCosto()" class="small">{{equipo?.costo_Equipo | currency}}</td>
+                                                <td></td>
+                                                <td class="text-center">
+                                                    <button (click)="EliminaEquipoDeRegistro(equipo.imei)" class="btn btn-outline-danger btn-sm" data-bs-toggle="tooltip" data-bs-placement="top" title="Eliminar">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </ng-container>
+                                    </ng-container>
+                                </tbody>
+                                <!-- Vista detalle -->
+                                <tbody *ngIf="verDetalle">
+                                    <tr *ngFor="let equipo of equipoValorRetorno;let i = index; trackBy: trackByImei">
+                                        <td class="d-none d-sm-table-cell"><span class="badge bg-primary">{{i + 1}}</span></td>
+                                        <td><span class="fw-semibold small text-break">{{equipo.imei}}</span></td>
+                                        <td class="small text-break">
                                             {{equipo?.modelo}}
-                                            <div *ngIf="configuracionesGuardadas[equipo.imei]" class="text-muted">{{configuracionesGuardadas[equipo.imei]}}</div>
+                                            <div *ngIf="configuracionesGuardadas[equipo.imei]" class="text-muted text-break">{{configuracionesGuardadas[equipo.imei]}}</div>
                                         </td>
                                         <td class="small" *ngIf="puedeVerCosto()">{{equipo?.costo_Equipo | currency}}</td>
-                                        <td class="small">{{equipo?.precioPorMayor | currency}} / {{equipo?.precioDetalle | currency}}</td>
+                                        <td class="small">
+                                            <div>Mayor: {{equipo?.precioPorMayor | currency}}</div>
+                                            <div>Det.: {{equipo?.precioDetalle | currency}}</div>
+                                        </td>
                                         <td class="text-center">
                                             <button (click)="EliminaEquipoDeRegistro(equipo.imei)" class="btn btn-outline-danger btn-sm" data-bs-toggle="tooltip" data-bs-placement="top" title="Eliminar">
                                                 <i class="bi bi-trash"></i>

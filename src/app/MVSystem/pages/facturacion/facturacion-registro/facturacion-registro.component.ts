@@ -200,6 +200,9 @@ reparaciones: any[] = [];
     if (!this.validarCliente()) {
       return;
     }
+    if (!this.validarTipoPagoAbono()) {
+      return;
+    }
     this.isLoading = true;
 
 
@@ -222,6 +225,7 @@ reparaciones: any[] = [];
       descuento: this.descuento,
       itbis: this.itbis,
       abono: this.abono,
+      iD_Tipo_Pagos_Abono: this.obtenerIdTipoPagoAbono(),
       tiempo_Credito: this.form.get('fechaLimitePago')?.value,
       total: this.total,
       cantidad_Articulos: this.articulos().length,
@@ -471,6 +475,12 @@ onModalClose(rep: any) {
   total: number = 0;
   itbis: number = 0;
   abono: number = 0;
+
+  /** Tipos de pago válidos para el abono inicial: se excluyen Crédito (2) y Mixto (6), igual que en Cuentas por cobrar. */
+  get tiposPagoAbono(): TipoPago[] {
+    const idsExcluidos = [2, 6];
+    return (this.pagoTipos || []).filter(tipo => !idsExcluidos.includes(tipo.iD_Tipo_Pagos));
+  }
   contadorModelos: { modelo: string, cantidad: number }[] = [];
   imeisModeloSeleccionado: string[] = [];
   modeloSeleccionado: string = '';
@@ -505,6 +515,7 @@ onModalClose(rep: any) {
     subTotal: [,],
     numConfirmacion: [,],
     abono: [0],
+    tipoPagoAbono: [''],
     aplicarItbis: [false,],
     usuario: this.loginService.getUserName(),
     btnAddArticulo:'',
@@ -726,7 +737,29 @@ calcularSubTotalArticulo(precio: number, cantidad: number) {
     }
 
     this.abono = abono;
+    // Sin abono no hay tipo de pago del abono
+    if (!(this.abono > 0)) {
+      this.form.get('tipoPagoAbono')?.setValue('');
+    }
     this.refreshGeneralValues();
+  }
+
+  /** Id del tipo de pago del abono inicial; solo aplica si es crédito y hay abono. */
+  obtenerIdTipoPagoAbono(): number | null {
+    if (!this.isCredit || !(this.abono > 0)) {
+      return null;
+    }
+    const valor = this.form.get('tipoPagoAbono')?.value;
+    return valor ? Number(valor) : null;
+  }
+
+  /** Si hay abono en una factura a crédito, exige que se elija el tipo de pago del abono. */
+  validarTipoPagoAbono(): boolean {
+    if (this.isCredit && this.abono > 0 && !this.obtenerIdTipoPagoAbono()) {
+      this.toastr.error('Seleccione el tipo de pago del abono.');
+      return false;
+    }
+    return true;
   }
   onClean() {
     //  setTimeout(() => {
@@ -766,6 +799,7 @@ calcularSubTotalArticulo(precio: number, cantidad: number) {
   }
   cleanAmounts() {
     this.abono =0
+      this.form.get('tipoPagoAbono')?.setValue('');
       this.subTotal =0
       this.descuento =0
       this.total =0
@@ -887,6 +921,10 @@ calcularSubTotalArticulo(precio: number, cantidad: number) {
       }
 
       if (this.isFactura && !this.validarCliente()) {
+        return;
+      }
+
+      if (!this.validarTipoPagoAbono()) {
         return;
       }
 
@@ -1070,6 +1108,7 @@ else
     } else {
 
       this.isCredit = false;
+      this.form.get('tipoPagoAbono')?.setValue('');
     }
 
   }
@@ -1141,6 +1180,7 @@ else
       subTotal: this.subTotal,
       total: this.total,
       abono: this.abono,
+      idTipoPagoAbono: this.obtenerIdTipoPagoAbono(),
       descuento: this.descuento,
       cantidadArticulos: this.articulos().length,
       detalleFacturaList: [],
@@ -1749,6 +1789,8 @@ printFacturaMini() {
             this.facturaNumberReporte = resp.factura?.numeroFactura
             this.agregarArticulo();
             this.toastr.success('Factura generada con exito!');
+            // Aviso del API: la factura se guardó pero el abono inicial no se pudo registrar
+            if (resp.advertencia) { this.toastr.warning(resp.advertencia); }
             this.loadFacturaNumero();
             // Recargar el buffer de accesorios para limpiar reparaciones facturadas
             this.accesoriosBuffer = [];
