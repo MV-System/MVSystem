@@ -64,13 +64,19 @@ cantidadEquipoATransferir: number = 0;
     pageIndex: 1,
     pageSize: 10,
     fechaInicio:this.FechaInicio.toISOString().split('T')[0],
-    fechaFinal: this.fechaHoy.toISOString().split('T')[0],
+    fechaFinal: this.finDelDia(this.fechaHoy),
     almacenSalida:0,//this.form.value,//this.form.controls.almacensalida.value,
     almacenEntrada:0,//this.form.value,// this.form.controls.almacendestino.value,
     Empresa:this.loginService.getUserEmpresa,
     IdEmpresa:this.loginService.getUserIdEmpresa,
     //IdSucursal:this.loginService.getUserIdSucursal,
   };
+  // Fecha final con la hora 23:59:59 (fecha local) para que el rango incluya todo ese día, también hoy.
+  // Formato ISO yyyy-mm-ddThh:mm:ss, que SQL Server interpreta igual sin importar el idioma.
+  finDelDia(fecha: Date): string {
+    const dos = (n: number) => String(n).padStart(2, '0');
+    return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T23:59:59`;
+  }
   ngOnInit(): void {
 this.obtenerAlmacen();
     this.obtenerTransferencias();
@@ -95,7 +101,7 @@ this.obtenerAlmacen();
       const startDate = new Date(event.beginDate.year, event.beginDate.month - 1, event.beginDate.day);
       const endDate = new Date(event.endDate.year, event.endDate.month - 1, event.endDate.day);
       this.filter.fechaInicio = startDate.toISOString().split('T')[0]; // Fecha en formato yyyy-mm-dd
-      this.filter.fechaFinal = endDate.toISOString().split('T')[0];
+      this.filter.fechaFinal = this.finDelDia(endDate);
     } else {
       this.filter.fechaInicio = '';
       this.filter.fechaFinal = '';

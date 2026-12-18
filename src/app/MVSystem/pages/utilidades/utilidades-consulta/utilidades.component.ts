@@ -420,8 +420,9 @@ export class UtilidadesComponent implements OnInit, OnDestroy {
           size: esMovil ? '74%' : '68%',
           labels: {
             show: true,
-            name: { show: true, fontSize: esMovil ? '12px' : '14px', offsetY: esMovil ? -4 : 0 },
-            value: { show: true, fontSize: esMovil ? '16px' : '22px', offsetY: esMovil ? 2 : 0, formatter: (v: string) => fmt(Number(v)) },
+            // Separación vertical para que "Margen" no quede encima del porcentaje
+            name: { show: true, fontSize: esMovil ? '12px' : '14px', offsetY: esMovil ? -8 : -12 },
+            value: { show: true, fontSize: esMovil ? '16px' : '22px', offsetY: esMovil ? 14 : 20, formatter: (v: string) => fmt(Number(v)) },
             total: {
               show: true,
               showAlways: true,
