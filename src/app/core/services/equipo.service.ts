@@ -57,6 +57,8 @@ export class EquipoService{
         EquipoVendido.fechaRegistro +
         '&modelo='+
         EquipoVendido.ID_Modelo +
+        '&grupo='+
+        (EquipoVendido.grupo ?? '') +
         '&pageIndex='+
         EquipoVendido.pageIndex +
         '&pageSize=' +
@@ -89,6 +91,8 @@ export class EquipoService{
         EquipoVendido.fechaRegistro +
         '&modelo='+
         EquipoVendido.ID_Modelo +
+        '&grupo='+
+        (EquipoVendido.grupo ?? '') +
         '&pageIndex=1' +           // Siempre página 1
         '&pageSize=999999' +       // Tamaño muy grande para traer todos
         '&fechaInicio=' +

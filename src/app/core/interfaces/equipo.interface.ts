@@ -145,6 +145,7 @@ export interface EquipoVendidoFilter extends DatePaging,Pagination{
     telefono: number;
     fechaRegistro: string;
     ID_Modelo: number;  // CAMBIADO: De modelo: string a ID_Modelo: number
+    grupo?: number | null;  // Grupo (familia) del modelo; null = todos
     fechaInicioFactura: string;
     fechaFinalFactura: string;
 }
