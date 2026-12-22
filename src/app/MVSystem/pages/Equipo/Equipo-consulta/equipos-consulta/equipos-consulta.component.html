@@ -1,0 +1,14 @@
+<!-- Selector solo para quien tiene los dos permisos; con uno solo se ve esa consulta, como antes. -->
+<div class="px-3 pt-3" *ngIf="verDisponibles && verVendidos">
+    <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="vistaEquipos" id="vistaDisponibles" [checked]="vista === 'DISPONIBLES'" (change)="vista = 'DISPONIBLES'">
+        <label class="form-check-label" for="vistaDisponibles"><i class="bi bi-box-seam me-1 text-primary"></i>Disponibles</label>
+    </div>
+    <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="vistaEquipos" id="vistaVendidos" [checked]="vista === 'VENDIDOS'" (change)="vista = 'VENDIDOS'">
+        <label class="form-check-label" for="vistaVendidos"><i class="bi bi-cart-check me-1 text-success"></i>Vendidos</label>
+    </div>
+</div>
+
+<app-equipo-disponible *ngIf="vista === 'DISPONIBLES'"></app-equipo-disponible>
+<app-equipo-consulta-vendido *ngIf="vista === 'VENDIDOS'"></app-equipo-consulta-vendido>

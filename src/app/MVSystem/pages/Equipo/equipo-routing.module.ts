@@ -5,8 +5,7 @@ import { EquipoModificacionEstatusComponent } from './Equipo-modificacion-estatu
 
 import { EquipoRecepcionComponent } from './equipo-recepcion/equipo-recepcion.component';
 import { EquipoTransferenciaComponent } from './equipo-transferencia/equipo-transferencia.component';
-import { EquipoDisponibleComponent } from './Equipo-consulta/Equipo-consulta-disponible/equipo-disponible.component';
-import { EquipoConsultaVendidoComponent } from './Equipo-consulta/Equipo-consulta-vendido/equipo-consulta-vendido.component';
+import { EquiposConsultaComponent } from './Equipo-consulta/equipos-consulta/equipos-consulta.component';
 import { EquiposConsultaTransferenciasComponent } from './Equipo-consulta/equipos-consulta-transferencias/equipos-consulta-transferencias.component';
 import { ReparacionesComponent } from './taller/reparaciones/reparaciones.component';
 import { ReparacionesConsultaComponent } from './taller/reparaciones-consulta/reparaciones-consulta.component';
@@ -19,14 +18,21 @@ const routes: Routes = [
     path:'registro',
     component:EquipoRegistroComponent
   },
+  // Consulta unificada de equipos: las rutas viejas abren la misma pantalla con su vista elegida
   {
-  path:'Disponible',
-  component:EquipoDisponibleComponent
-},
-{
-  path:'Vendidos',
-  component:EquipoConsultaVendidoComponent
-},
+    path:'Consulta',
+    component:EquiposConsultaComponent
+  },
+  {
+    path:'Disponible',
+    component:EquiposConsultaComponent,
+    data: { vista: 'DISPONIBLES' }
+  },
+  {
+    path:'Vendidos',
+    component:EquiposConsultaComponent,
+    data: { vista: 'VENDIDOS' }
+  },
   {
     path:'transferencia',
     component:EquipoTransferenciaComponent
