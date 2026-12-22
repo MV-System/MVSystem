@@ -492,7 +492,7 @@ export class FacturacionConsultaComponent implements OnInit, OnDestroy {
    * Comparte la factura usando la API nativa de compartir del navegador
    * Genera un PDF y permite compartir por WhatsApp, Email, etc.
    */
-  compartirFactura(numeroFactura: number) {
+  compartirFactura(numeroFactura: number, idSucursal?: number) {
     // Validar numeroFactura
     if (!numeroFactura || numeroFactura <= 0) {
       this.toast.error('Número de factura inválido');
@@ -510,7 +510,16 @@ export class FacturacionConsultaComponent implements OnInit, OnDestroy {
     this.isLoading = true;
 
     // Generar el PDF usando el mismo endpoint que la impresión normal
-    const sub = this.mantenimientoService.postFacturaReport(this.modelFacturaFilter(), numeroFactura)
+    // Igual que la reimpresión: sin rango de fechas y con la sucursal de la factura. Con el filtro de la lista,
+    // una factura fuera del rango de fechas (p. ej. buscada por número) no la encontraba el reporte ("Recurso no encontrado").
+    const filtro = this.modelFacturaFilter();
+    if (idSucursal) {
+      filtro.almacen = idSucursal;
+      filtro.IdSucursal = String(idSucursal);
+    }
+    filtro.fechaInicio = '';
+    filtro.fechaFinal = '';
+    const sub = this.mantenimientoService.postFacturaReport(filtro, numeroFactura)
       .subscribe({
         next: async (blob) => {
           try {
