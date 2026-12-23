@@ -1,6 +1,7 @@
 
 
-import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, QueryList, ViewChildren } from '@angular/core';
+import { NgSelectComponent } from '@ng-select/ng-select';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, Validators, ValidatorFn, AbstractControlOptions } from '@angular/forms';
 import { forkJoin, Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged, finalize, takeUntil } from 'rxjs/operators';
@@ -33,6 +34,8 @@ import { formatearMonto } from 'src/app/core/utils/formato';
 })
 
 export class FacturacionRegistroComponent implements OnInit, OnDestroy {
+  @ViewChildren('articuloSelect') articuloSelects?: QueryList<NgSelectComponent>;
+  @ViewChildren('articuloSelectMobile') articuloSelectsMobile?: QueryList<NgSelectComponent>;
   private readonly garantiaNoAplicaId = 7;
 
   private obtenerIdGarantiaSeleccionada(): number {
@@ -1139,9 +1142,15 @@ else
 
       this.articulos().insert(0, articulo);
     }
-    setTimeout(() => {
-      document.querySelector('#articulo')?.querySelector('input')?.focus()
-    }, 200);
+    setTimeout(() => this.enfocarArticuloVacio(), 200);
+  }
+
+  /** Pone el foco en el desplegable de Artículo de la fila vacía (tabla o vista móvil). */
+  private enfocarArticuloVacio(): void {
+    const index = this.articulos().controls.findIndex(({ value }) => value.articulo == '');
+    if (index < 0) return;
+    const selects = this.isMobileScreen() ? this.articuloSelectsMobile : this.articuloSelects;
+    selects?.toArray()[index]?.focus();
   }
   obtenerCantidadArticulo(currentArticulo: any) {
     let cantidadStockAccesorio = currentArticulo.articulo.cantidad;
