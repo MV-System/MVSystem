@@ -4,6 +4,7 @@ import { IMyDrpOptions } from 'mydaterangepicker';
 import { Subscription } from 'rxjs';
 import {
   Almacen,
+  Grupo,
   ModeloEquipo,
 } from 'src/app/core/interfaces/catalogo.interface';
 import { EquipoVendido } from 'src/app/core/interfaces/equipo.interface';
@@ -70,6 +71,7 @@ export class EquipoConsultaVendidoComponent implements OnInit, OnDestroy,OnChang
     this.obtenerEquiposVendidos();
     this.obtenerAlmacenLista();
     this.obtenerModeloLista();
+    this.obtenerGrupos();
     this.obtenerVendedor();
     this.obtenerSuplidor();
 
@@ -119,6 +121,7 @@ export class EquipoConsultaVendidoComponent implements OnInit, OnDestroy,OnChang
   lastLine!:       number;
   almacenListado:  Almacen[] = [];
   modeloListado:   ModeloEquipo[] = [];
+  listaGrupos: Grupo[] = [];
   listaVendedor:   VendedorLista[] = [];
   listaSuplidor:   Suplidor[] = [];
   equiposVendidos: EquipoVendido[] = [];
@@ -177,6 +180,7 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
   filter: any = {
     almacen: '',
     ID_Modelo: 0,  // CAMBIADO: De modelo: '' a ID_Modelo: 0
+    grupo: null,   // Grupo (familia) del modelo; null = todos
     suplidor: '',
     vendedor: '',
     telefono:'',
@@ -196,6 +200,7 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
     suplidor: [''],
     vendedor: [''],
     modelo: ['0'],  // CAMBIADO: Valor inicial '0' para compatibilidad con ID numérico
+    grupo: [null],
     rangeDate: [''],
     rangeDateFactura: [''],
     telefono:[''],
@@ -307,6 +312,7 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
     this.filter.ID_Modelo = modelo && modelo !== '0' ? parseInt(modelo) : 0;  // MEJORADO: Manejar tanto string "0" como valores vacíos
     this.filter.telefono = nullOrEmpty(telefono);
     this.filter.imei = nullOrEmpty(imei);
+    this.filter.grupo = this.form.get('grupo')?.value ?? null;
 
     let almacenValue;
     if(this.form.get('almacen')?.value !="")
@@ -331,6 +337,7 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
       filtro.fechaFinal = '';
       filtro.fechaInicioFactura = '';
       filtro.fechaFinalFactura = '';
+      filtro.grupo = null; // Igual que las fechas: por IMEI se busca sin importar el grupo
       filtro.imei = imei;
     }
 
@@ -619,6 +626,11 @@ FechaInicio = new Date(this.fechaHoy.getFullYear(), this.fechaHoy.getMonth(), 1)
       this.modeloListado = modelo;
     });
     this.loading.hideLoading();
+  }
+  obtenerGrupos() {
+    this.catalogosService.getGruposLista().subscribe((grupos) => {
+      this.listaGrupos = grupos;
+    });
   }
   obtenerVendedor() {
     this.loading.showLoading();
