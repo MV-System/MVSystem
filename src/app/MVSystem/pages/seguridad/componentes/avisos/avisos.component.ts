@@ -1,10 +1,10 @@
 import { Component, OnInit } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
-import { Aviso, AvisosService, AvisoVisto } from 'src/app/core/services/avisos.service';
+import { Aviso, AvisoCobroEmpresa, AvisosService, AvisoVisto } from 'src/app/core/services/avisos.service';
 import { UsoSistemaService } from 'src/app/core/services/uso-sistema.service';
 
 interface FormularioAviso {
-  tipo: 'NOVEDAD' | 'AVISO';
+  tipo: 'NOVEDAD' | 'AVISO' | 'COBRO';
   prioridad: 'N' | 'U';
   titulo: string;
   mensaje: string;
@@ -36,6 +36,12 @@ export class AvisosComponent implements OnInit {
   vistos: AvisoVisto[] = [];
   cargandoVistos = false;
 
+  // Cobro mensual a las tiendas
+  cobros: AvisoCobroEmpresa[] = [];
+  cargandoCobros = false;
+  errorCobros = '';
+  cobroEnProceso: number | null = null;   // IdEmpresa con una peticion en curso
+
   constructor(
     private avisosService: AvisosService,
     private usoSistema: UsoSistemaService,
@@ -45,6 +51,40 @@ export class AvisosComponent implements OnInit {
   ngOnInit(): void {
     this.usoSistema.empresas().subscribe({ next: e => this.empresas = e, error: () => { } });
     this.cargar();
+    this.cargarCobros();
+  }
+
+  cargarCobros(): void {
+    this.cargandoCobros = true;
+    this.avisosService.cobroEmpresas().subscribe({
+      next: lista => { this.cobros = lista; this.errorCobros = ''; this.cargandoCobros = false; },
+      error: () => { this.errorCobros = 'No se pudo consultar el cobro de las tiendas. Requiere el permiso ModoDesarrollador.'; this.cargandoCobros = false; }
+    });
+  }
+
+  cambiarCobrar(c: AvisoCobroEmpresa): void {
+    this.cobroEnProceso = c.idEmpresa;
+    this.avisosService.cambiarCobrar(c.idEmpresa, !c.cobrar).subscribe({
+      next: () => { this.cobroEnProceso = null; this.cargarCobros(); },
+      error: () => { this.cobroEnProceso = null; }
+    });
+  }
+
+  marcarPagado(c: AvisoCobroEmpresa, pagado: boolean): void {
+    if (!pagado && !confirm(`¿Quitar el pago de este mes a ${c.empresa}? Le volverá a salir el recordatorio.`)) return;
+    this.cobroEnProceso = c.idEmpresa;
+    this.avisosService.marcarPagado(c.idEmpresa, pagado).subscribe({
+      next: () => {
+        this.toastr.success(pagado ? `${c.empresa}: mes marcado como pagado.` : `${c.empresa}: pago del mes quitado.`);
+        this.cobroEnProceso = null;
+        this.cargarCobros();
+      },
+      error: () => { this.cobroEnProceso = null; }
+    });
+  }
+
+  trackCobro(_: number, c: AvisoCobroEmpresa): number {
+    return c.idEmpresa;
   }
 
   cargar(): void {

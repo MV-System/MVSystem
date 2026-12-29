@@ -114,13 +114,17 @@
                 <ng-container *ngFor="let a of avisos">
                   <tr>
                     <td>
-                      <span class="badge me-1" [ngClass]="a.tipo === 'NOVEDAD' ? 'bg-primary' : 'bg-dark'">{{ a.tipo === 'NOVEDAD' ? 'Novedad' : 'Aviso' }}</span>
+                      <span class="badge me-1" [ngClass]="a.tipo === 'NOVEDAD' ? 'bg-primary' : (a.tipo === 'COBRO' ? 'bg-success' : 'bg-dark')">{{ a.tipo === 'NOVEDAD' ? 'Novedad' : (a.tipo === 'COBRO' ? 'Cobro' : 'Aviso') }}</span>
                       <span *ngIf="a.prioridad === 'U'" class="badge bg-danger me-1">Urgente</span>
                       <div class="fw-semibold">{{ a.titulo }}</div>
                       <div class="text-muted small texto-corto">{{ a.mensaje }}</div>
                     </td>
                     <td class="small">{{ destinoTexto(a) }}<span *ngIf="a.permiso" class="d-block text-muted">Permiso: {{ a.permiso }}</span></td>
-                    <td class="small">
+                    <td class="small" *ngIf="a.tipo === 'COBRO'">
+                      Cada mes, desde el día 2
+                      <span class="d-block text-muted">hasta marcar el mes pagado</span>
+                    </td>
+                    <td class="small" *ngIf="a.tipo !== 'COBRO'">
                       {{ a.fechaInicio | date:'dd/MM/yy HH:mm' }}
                       <span class="d-block text-muted">{{ a.fechaVence ? ('hasta ' + (a.fechaVence | date:'dd/MM/yy HH:mm')) : 'sin vencimiento' }}</span>
                     </td>
@@ -162,6 +166,79 @@
             </table>
           </div>
           <div *ngIf="cargando" class="text-center text-muted py-2">Cargando…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cobro mensual a las tiendas -->
+    <div class="col-12">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-cash-coin me-2" aria-hidden="true"></i>Cobro mensual</span>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargarCobros()" title="Actualizar" aria-label="Actualizar cobro mensual">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="card-body">
+          <div *ngIf="errorCobros" class="alert alert-danger py-2">{{ errorCobros }}</div>
+          <p class="text-muted small">
+            Desde el día 2 de cada mes, a las tiendas con recordatorio activo y el mes sin pagar les sale el aviso de pago una vez al dia,
+            solo a los usuarios con el permiso AVISO_COBRO, hasta marcar el mes como pagado.
+          </p>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Tienda</th>
+                  <th>Recordatorio</th>
+                  <th>Ultimo mes pagado</th>
+                  <th>Estado del mes</th>
+                  <th>Marcado</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let c of cobros; trackBy: trackCobro">
+                  <td class="fw-semibold">{{ c.empresa }}</td>
+                  <td>
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" role="switch" [id]="'cobrar-' + c.idEmpresa"
+                             [checked]="c.cobrar" [disabled]="cobroEnProceso === c.idEmpresa" (change)="cambiarCobrar(c)">
+                      <label class="form-check-label small" [for]="'cobrar-' + c.idEmpresa">{{ c.cobrar ? 'Activo' : 'No se cobra' }}</label>
+                    </div>
+                  </td>
+                  <td class="small">{{ c.mesPagado ? (c.mesPagado | date:'MM/yyyy') : 'Ninguno' }}</td>
+                  <td>
+                    <span *ngIf="!c.cobrar" class="badge bg-secondary">No aplica</span>
+                    <span *ngIf="c.cobrar && c.alDia" class="badge bg-success">Pagado</span>
+                    <span *ngIf="c.cobrar && !c.alDia" class="badge bg-warning text-dark">Pendiente</span>
+                  </td>
+                  <td class="small">
+                    <ng-container *ngIf="c.fechaMarcado; else sinMarcar">
+                      {{ c.fechaMarcado | date:'dd/MM/yy HH:mm' }}
+                      <span class="d-block text-muted">{{ c.marcadoPor }}</span>
+                    </ng-container>
+                    <ng-template #sinMarcar><span class="text-muted">—</span></ng-template>
+                  </td>
+                  <td class="text-end">
+                    <button *ngIf="c.cobrar && !c.alDia" type="button" class="btn btn-success btn-sm"
+                            [disabled]="cobroEnProceso === c.idEmpresa" (click)="marcarPagado(c, true)">
+                      {{ cobroEnProceso === c.idEmpresa ? 'Guardando…' : 'Marcar mes pagado' }}
+                    </button>
+                    <button *ngIf="c.cobrar && c.alDia" type="button" class="btn btn-outline-secondary btn-sm"
+                            [disabled]="cobroEnProceso === c.idEmpresa" (click)="marcarPagado(c, false)">
+                      {{ cobroEnProceso === c.idEmpresa ? 'Guardando…' : 'Quitar pago del mes' }}
+                    </button>
+                  </td>
+                </tr>
+                <tr *ngIf="!cargandoCobros && cobros.length === 0 && !errorCobros">
+                  <td colspan="6" class="text-center text-muted py-4">No hay tiendas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div *ngIf="cargandoCobros" class="text-center text-muted py-2">Cargando…</div>
         </div>
       </div>
     </div>

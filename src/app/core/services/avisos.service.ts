@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 
 export interface Aviso {
   idAviso: number;
-  tipo: 'NOVEDAD' | 'AVISO';
+  tipo: 'NOVEDAD' | 'AVISO' | 'COBRO';
   prioridad: 'N' | 'U';
   titulo: string;
   mensaje: string;
@@ -32,6 +32,17 @@ export interface AvisoNuevo {
   permiso?: string;
   fechaInicio?: string | null;
   fechaVence?: string | null;
+}
+
+/** Tienda con su estado del cobro mensual (api/Avisos/Cobro) */
+export interface AvisoCobroEmpresa {
+  idEmpresa: number;
+  empresa: string;
+  cobrar: boolean;
+  mesPagado: string | null;
+  alDia: boolean;
+  fechaMarcado: string | null;
+  marcadoPor: string | null;
 }
 
 export interface AvisoVisto {
@@ -74,5 +85,18 @@ export class AvisosService {
 
   quienLoVio(id: number): Observable<AvisoVisto[]> {
     return this.http.get<AvisoVisto[]>(`${this.url}/${id}/Vistos`);
+  }
+
+  // Cobro mensual a las tiendas (requiere ModoDesarrollador)
+  cobroEmpresas(): Observable<AvisoCobroEmpresa[]> {
+    return this.http.get<AvisoCobroEmpresa[]>(`${this.url}/Cobro`);
+  }
+
+  cambiarCobrar(idEmpresa: number, cobrar: boolean): Observable<any> {
+    return this.http.post(`${this.url}/Cobro/${idEmpresa}/Cobrar`, null, { params: { cobrar: String(cobrar) } });
+  }
+
+  marcarPagado(idEmpresa: number, pagado: boolean): Observable<any> {
+    return this.http.post(`${this.url}/Cobro/${idEmpresa}/Pagado`, null, { params: { pagado: String(pagado) } });
   }
 }

@@ -62,6 +62,7 @@ export class NovedadesComponent implements OnInit, OnDestroy {
 
   get titulo(): string {
     if (this.avisos.length === 1 && this.avisos[0].tipo === 'AVISO') return 'Aviso importante';
+    if (this.avisos.length === 1 && this.avisos[0].tipo === 'COBRO') return 'Recordatorio de pago';
     return this.avisos.every(a => a.tipo === 'NOVEDAD') ? 'Novedades del sistema' : 'Avisos del sistema';
   }
 
