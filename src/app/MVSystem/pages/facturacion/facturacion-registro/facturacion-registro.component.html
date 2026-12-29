@@ -225,7 +225,7 @@
                                 <tr *ngFor="let detalleFactura of articulos().controls; let i = index" [class.resaltado-imei]="i === articuloResaltadoIndex">
                                     <ng-container [formGroupName]="i">
                                         <td>
-                                            <ng-select class="form-select modern-select-ng" formControlName="articulo" [labelForId]="'articulo-' + i" [inputAttrs]="{ 'aria-label': 'Artículo' }" [addTag]="addArticuloImei" [virtualScroll]="true" [clearable]="false" [readonly]="isArticuloReadonly(i)" (keydown.enter)="$event.preventDefault(); descuentoInput.focus()"
+                                            <ng-select #articuloSelect class="form-select modern-select-ng" formControlName="articulo" [labelForId]="'articulo-' + i" [inputAttrs]="{ 'aria-label': 'Artículo', 'enterkeyhint': 'enter' }" [addTag]="addArticuloImei" [virtualScroll]="true" [clearable]="false" [readonly]="isArticuloReadonly(i)" (keydown.enter)="$event.preventDefault(); descuentoInput.focus()"
                                                 (change)="obtenerDetalleFactura(i); cantidadInput.focus()" (scroll)="onScroll($event)" (search)="onSearchAccesorio($event, i)" required [ngClass]="{ 'is-invalid': form.get('articulo')?.invalid && form.get('articulo')?.touched }">
                                                 <ng-option *ngFor="let articulo of accesoriosBuffer" [value]="articulo">
                                                     {{ articulo.accesorio_Descripcion | titlecase }} | {{ calcularPrecioSegunTipofactura(articulo.precio_Detalle, articulo.precio_Por_Mayor) | currency }}
@@ -234,12 +234,12 @@
                                             </ng-select>
                                         </td>
                                         <td class="col-md-1 align-center">
-                                            <input type="number" class="form-control align-center" aria-label="Cantidad" autocomplete="off" placeholder="Cantidad" required #cantidadInput formControlName="cantidad" (keydown.enter)="$event.preventDefault();
+                                            <input type="number" class="form-control align-center" aria-label="Cantidad" enterkeyhint="enter" autocomplete="off" placeholder="Cantidad" required #cantidadInput formControlName="cantidad" (keydown.enter)="$event.preventDefault();
                                         descuentoInput.focus()" (keyup)="obtenerDetalleFactura(i)" [ngClass]="{'is-invalid':validarCamposArticulo(detalleFactura,'cantidad')}" appNumeric [decimals]="0" [maxlen]="4">
                                         </td>
 
                                         <td class="col-md-1 align-center">
-                                            <input type="text" (blur)="onPrecioChange(i)" class="form-control align-center" aria-label="Precio" inputmode="decimal" autocomplete="off" placeholder="Precio" formControlName="precio" (keydown.enter)="$event.preventDefault();
+                                            <input type="text" (blur)="onPrecioChange(i)" class="form-control align-center" aria-label="Precio" enterkeyhint="enter" inputmode="decimal" autocomplete="off" placeholder="Precio" formControlName="precio" (keydown.enter)="$event.preventDefault();
                                 descuentoInput.focus()" [maxlen]="7" appNumeric>
                                         </td>
 
@@ -248,7 +248,7 @@
                                             {{detalleFactura.value.precio * detalleFactura.value.cantidad | number:'1.2-2'}}
                                         </td>
                                         <td class="col-md-1">
-                                            <input class="form-control align-right" type="number" formControlName="descuento" aria-label="Descuento" autocomplete="off" appNumeric #descuentoInput [maxlen]="4" [decimals]="2" (keydown.enter)="$event.preventDefault(); agregarArticulo(); " (keyup)="obtenerDetalleFactura(i)" />
+                                            <input class="form-control align-right" type="number" formControlName="descuento" aria-label="Descuento" enterkeyhint="enter" autocomplete="off" appNumeric #descuentoInput [maxlen]="4" [decimals]="2" (keydown.enter)="$event.preventDefault(); agregarArticulo(); " (keyup)="obtenerDetalleFactura(i)" />
                                         </td>
                                         <td class="align-right hide-mobile">
                                             <!-- Total: (precio x cantidad - descuento) + ITBIS (si aplica y no está incluido) -->
@@ -278,7 +278,7 @@
 
                                     <div class="articulo-card-header">
                                         <div class="articulo-descripcion">
-                                            <ng-select class="modern-select-ng" formControlName="articulo" [labelForId]="'articulo-m-' + i" [inputAttrs]="{ 'aria-label': 'Artículo' }" [addTag]="addArticuloImei" [virtualScroll]="true" [clearable]="false" [readonly]="isArticuloReadonly(i)" (keydown.enter)="$event.preventDefault(); cantidadInputMobile.focus()" (change)="obtenerDetalleFactura(i); cantidadInputMobile.focus()"
+                                            <ng-select #articuloSelectMobile class="modern-select-ng" formControlName="articulo" [labelForId]="'articulo-m-' + i" [inputAttrs]="{ 'aria-label': 'Artículo', 'enterkeyhint': 'enter' }" [addTag]="addArticuloImei" [virtualScroll]="true" [clearable]="false" [readonly]="isArticuloReadonly(i)" (keydown.enter)="$event.preventDefault(); cantidadInputMobile.focus()" (change)="obtenerDetalleFactura(i); cantidadInputMobile.focus()"
                                                 (scroll)="onScroll($event)" (search)="onSearchAccesorio($event, i)" required placeholder="Seleccionar artículo" appendTo="body">
                                                 <ng-option *ngFor="let articulo of accesoriosBuffer" [value]="articulo">
                                                     {{ articulo.accesorio_Descripcion | titlecase }} | {{ calcularPrecioSegunTipofactura(articulo.precio_Detalle, articulo.precio_Por_Mayor) | currency }}
@@ -293,15 +293,15 @@
                                     <div class="articulo-grid" [class.hidden]="!detalleFactura.value.articulo || detalleFactura.value.articulo === ''">
                                         <div class="articulo-field">
                                             <label [attr.for]="'cantidad-m-' + i">Cantidad</label>
-                                            <input type="number" class="form-control align-center" placeholder="0" [attr.id]="'cantidad-m-' + i" autocomplete="off" formControlName="cantidad" #cantidadInputMobile (keydown.enter)="$event.preventDefault(); precioInputMobile.focus()" (keyup)="obtenerDetalleFactura(i)" appNumeric [decimals]="0" [maxlen]="4">
+                                            <input type="number" class="form-control align-center" placeholder="0" [attr.id]="'cantidad-m-' + i" enterkeyhint="enter" autocomplete="off" formControlName="cantidad" #cantidadInputMobile (keydown.enter)="$event.preventDefault(); precioInputMobile.focus()" (keyup)="obtenerDetalleFactura(i)" appNumeric [decimals]="0" [maxlen]="4">
                                         </div>
                                         <div class="articulo-field">
                                             <label [attr.for]="'precio-m-' + i">Precio</label>
-                                            <input type="text" class="form-control align-right" placeholder="0.00" [attr.id]="'precio-m-' + i" inputmode="decimal" autocomplete="off" formControlName="precio" #precioInputMobile (keydown.enter)="$event.preventDefault(); descuentoInputMobile.focus()" (blur)="onPrecioChange(i)" [maxlen]="7" appNumeric>
+                                            <input type="text" class="form-control align-right" placeholder="0.00" [attr.id]="'precio-m-' + i" enterkeyhint="enter" inputmode="decimal" autocomplete="off" formControlName="precio" #precioInputMobile (keydown.enter)="$event.preventDefault(); descuentoInputMobile.focus()" (blur)="onPrecioChange(i)" [maxlen]="7" appNumeric>
                                         </div>
                                         <div class="articulo-field">
                                             <label [attr.for]="'descuento-m-' + i">Descuento</label>
-                                            <input type="number" class="form-control align-right" placeholder="0.00" [attr.id]="'descuento-m-' + i" autocomplete="off" formControlName="descuento" #descuentoInputMobile (keydown.enter)="$event.preventDefault(); agregarArticulo()" (keyup)="obtenerDetalleFactura(i)" [maxlen]="4" [decimals]="2" appNumeric>
+                                            <input type="number" class="form-control align-right" placeholder="0.00" [attr.id]="'descuento-m-' + i" enterkeyhint="enter" autocomplete="off" formControlName="descuento" #descuentoInputMobile (keydown.enter)="$event.preventDefault(); agregarArticulo()" (keyup)="obtenerDetalleFactura(i)" [maxlen]="4" [decimals]="2" appNumeric>
                                         </div>
                                     </div>
 
